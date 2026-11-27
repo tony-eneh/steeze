@@ -7,9 +7,9 @@ environment for it to work.
 
 | App | Path | Host | URL |
 |-----|------|------|-----|
-| API (NestJS) | `apps/api` | Vercel (project `steeze-api`, one function) | https://steeze-api-nine.vercel.app |
-| Landing (Angular SSR) | `apps/landing` | Vercel / any Node host | https://steeze.com |
-| Admin (Angular SPA) | `apps/admin` | Vercel / any static host | https://admin.steeze.com |
+| API (NestJS) | `apps/api` | Vercel (project `steeze-api`, one function) | https://steeze-api.joypinness.com (also https://steeze-api-nine.vercel.app) |
+| Landing (Angular SSR) | `apps/landing` | Vercel (`steeze-landing`) | https://steeze.joypinness.com |
+| Admin (Angular SPA) | `apps/admin` | Vercel (`steeze-admin`) | https://steeze-admin.joypinness.com |
 | Mobile (Ionic) | `apps/mobile` | Android APK on Cloudflare R2 (`steeze-downloads`) | https://pub-cb940773e9c2482fa14ae30a0963b3d0.r2.dev/steeze.apk |
 
 Postgres is Neon (project `steeze`, id `snowy-tree-50453806`, aws-us-east-1).
@@ -126,7 +126,7 @@ starts with only the four required variables set.
 Point the Paystack dashboard webhook at:
 
 ```
-https://steeze-api-nine.vercel.app/api/v1/payments/webhook
+https://steeze-api.joypinness.com/api/v1/payments/webhook
 ```
 
 Signatures are verified against the raw request body. Do not put a proxy in
