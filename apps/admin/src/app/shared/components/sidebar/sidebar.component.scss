@@ -11,7 +11,7 @@
   text-transform: uppercase;
   letter-spacing: 0.16em;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--stz-clay-600);
   margin-bottom: 0.75rem;
 }
 
@@ -22,7 +22,9 @@ mat-nav-list a {
 }
 
 mat-nav-list a.active {
-  background: rgba(255, 118, 72, 0.15);
+  background: var(--stz-indigo-50);
+  color: var(--stz-indigo-700);
+  box-shadow: inset 3px 0 0 var(--stz-marigold-500);
   font-weight: 600;
 }
 
@@ -34,7 +36,7 @@ mat-nav-list a mat-icon {
 .info {
   margin-top: auto;
   padding-top: 1.5rem;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-top: 1px dashed var(--stz-linen-200);
 }
 
 .chips {
@@ -46,8 +48,8 @@ mat-nav-list a mat-icon {
 .chip {
   padding: 0.5rem 0.75rem;
   border-radius: 999px;
-  background: rgba(15, 73, 70, 0.08);
-  color: var(--accent-deep);
+  background: var(--stz-marigold-100);
+  color: var(--stz-marigold-800);
   font-weight: 500;
   font-size: 0.85rem;
 }
