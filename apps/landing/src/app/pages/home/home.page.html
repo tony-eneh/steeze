@@ -1,101 +1,302 @@
-<section class="section hero">
-  <div class="container">
-    <p class="eyebrow">Bespoke fashion marketplace</p>
-    <h1>Clothes made for you, by designers you can trust</h1>
-    <p class="lede">
-      Browse designer catalogues, pick your fabric and finish, send your
-      measurements once, and have the finished piece delivered. Your payment
-      stays in escrow until you confirm you are happy with it.
-    </p>
-    <div class="actions">
-      <a class="btn" routerLink="/how-it-works">See how it works</a>
-      <a class="btn btn-dark" routerLink="/for-designers">Sell on Steeze</a>
+<!-- Hero -->
+<section class="relative overflow-hidden">
+  <div class="pointer-events-none absolute -left-40 top-20 h-[28rem] w-[28rem] rounded-full bg-marigold-200/40 blur-3xl" aria-hidden="true"></div>
+
+  <div class="container-site relative grid items-center gap-14 pb-16 pt-12 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-24">
+    <div>
+      <p class="eyebrow">Bespoke fashion marketplace</p>
+      <h1>
+        Clothes made for you, by designers you can
+        <span class="relative whitespace-nowrap text-indigo-700">
+          trust
+          <svg class="absolute -bottom-2 left-0 h-3 w-full text-marigold-500" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M2 8c20-6 40-6 58-2s40 4 58-3" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+          </svg>
+        </span>
+      </h1>
+      <p class="lede mt-7">
+        Browse designer catalogues, pick your fabric and finish, send your measurements once, and have the finished piece
+        delivered. Your payment stays in escrow until you confirm you are happy with it.
+      </p>
+
+      <div class="mt-9 flex flex-wrap items-center gap-3">
+        <app-download-button />
+        <a class="btn-ghost" routerLink="/how-it-works">
+          See how it works
+          <app-icon name="arrow-right" [size]="18" />
+        </a>
+      </div>
+
+      <p class="mt-6 text-sm text-ink-500">
+        Designer?
+        <a routerLink="/for-designers" class="font-semibold underline decoration-marigold-500 decoration-2 underline-offset-4">Sell on Steeze</a>
+      </p>
     </div>
-    <p class="reassurance">
-      Escrow protection · 2-day return window · Verified designers
-    </p>
+
+    <!-- Photo collage -->
+    <div class="relative mx-auto w-full max-w-lg lg:max-w-none">
+      <div class="absolute -right-3 top-8 hidden h-[85%] w-[70%] rounded-panel bg-indigo-700 sm:block" aria-hidden="true"></div>
+      <div class="absolute bottom-[-18px] left-10 right-6 hidden text-marigold-500 stitch-x sm:block" aria-hidden="true"></div>
+
+      <div class="relative grid grid-cols-5 gap-4">
+        <img
+          src="assets/img/hero-print-duo.webp"
+          srcset="assets/img/hero-print-duo-480.webp 480w, assets/img/hero-print-duo.webp 960w"
+          sizes="(min-width: 1024px) 380px, 60vw"
+          alt="Two women walking in matching made-to-measure print outfits"
+          width="960"
+          height="630"
+          fetchpriority="high"
+          class="photo col-span-3 row-span-2 aspect-[3/4] object-[40%_50%] shadow-float"
+        />
+        <img
+          src="assets/img/portrait-smile-480.webp"
+          alt="Smiling woman in a colourful outfit"
+          width="480"
+          height="320"
+          class="photo col-span-2 aspect-square object-[45%_30%] shadow-card"
+        />
+        <img
+          src="assets/img/sewing-machine-480.webp"
+          alt="Fabric being stitched on a sewing machine"
+          width="480"
+          height="320"
+          class="photo col-span-2 aspect-square shadow-card"
+        />
+      </div>
+
+      <!-- Floating proof cards -->
+      <div class="absolute -left-2 -bottom-6 w-52 rounded-2xl border border-linen-200 bg-white p-3.5 shadow-float sm:-left-10 sm:bottom-10 sm:w-60 sm:p-4" aria-hidden="true">
+        <div class="flex items-center gap-3">
+          <span class="icon-tile h-10 w-10"><app-icon name="shield-check" [size]="20" /></span>
+          <div>
+            <p class="text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">Held in escrow</p>
+            <p class="font-display text-lg font-semibold text-indigo-900">₦52,500</p>
+          </div>
+        </div>
+        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-linen-100"><div class="h-full w-3/4 rounded-full bg-marigold-500"></div></div>
+        <p class="mt-2 text-xs text-ink-600">Released when you confirm delivery</p>
+      </div>
+
+      <div class="absolute -top-4 right-2 flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-indigo-900 shadow-card sm:right-6" aria-hidden="true">
+        <span class="text-indigo-600"><app-icon name="badge-check" [size]="18" /></span>
+        Verified designer
+      </div>
+    </div>
   </div>
 </section>
 
+<!-- Assurance strip -->
+<section class="border-y border-linen-200 bg-white" aria-label="What every order includes">
+  <ul class="container-site grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
+    @for (item of assurances; track item.title) {
+      <li class="flex items-center gap-3">
+        <span class="icon-tile-warm"><app-icon [name]="item.icon" /></span>
+        <span>
+          <span class="block text-sm font-semibold text-indigo-900">{{ item.title }}</span>
+          <span class="block text-xs text-ink-500 sm:text-sm">{{ item.text }}</span>
+        </span>
+      </li>
+    }
+  </ul>
+</section>
+
+<!-- Why Steeze -->
 <section class="section">
-  <div class="container">
-    <h2>Why people order through Steeze</h2>
-    <div class="grid grid-3">
-      <article class="card">
-        <h3>Designers worth ordering from</h3>
-        <p>
-          Every designer has a public portfolio and a rating built only from
-          completed orders, so you are never guessing about quality.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Priced before you commit</h3>
-        <p>
-          Fabric choices, add-ons like embroidery, and size-based pricing are
-          all totalled up front. The price you see at checkout is the price you
-          pay.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Your money is held, not handed over</h3>
-        <p>
-          Steeze holds payment in escrow and only releases it to the designer
-          after you confirm the delivered piece.
-        </p>
-      </article>
+  <div class="container-site">
+    <div class="max-w-2xl">
+      <p class="eyebrow">Why Steeze</p>
+      <h2>Why people order through Steeze</h2>
+    </div>
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      @for (reason of reasons; track reason.title) {
+        <article class="card group transition hover:-translate-y-1">
+          <span class="icon-tile"><app-icon [name]="reason.icon" /></span>
+          <h3 class="mt-5">{{ reason.title }}</h3>
+          <p class="mt-2 text-ink-600">{{ reason.text }}</p>
+        </article>
+      }
     </div>
   </div>
 </section>
 
-<section class="section section-alt">
-  <div class="container">
-    <h2>From browsing to wearing</h2>
-    <ol class="steps">
-      <li>
-        <span class="step-number">1</span>
-        <div>
-          <h3>Pick a design</h3>
-          <p>Filter by category, budget, and designer rating.</p>
-        </div>
-      </li>
-      <li>
-        <span class="step-number">2</span>
-        <div>
-          <h3>Make it yours</h3>
-          <p>Choose fabric, colour, and add-ons, and attach your measurements.</p>
-        </div>
-      </li>
-      <li>
-        <span class="step-number">3</span>
-        <div>
-          <h3>Pay into escrow</h3>
-          <p>Your card is charged, but the designer is not paid yet.</p>
-        </div>
-      </li>
-      <li>
-        <span class="step-number">4</span>
-        <div>
-          <h3>Receive and confirm</h3>
-          <p>
-            A courier delivers to you. Confirm you are happy and the designer
-            gets paid, or request a return within 2 days.
-          </p>
-        </div>
-      </li>
+<!-- Craft -->
+<section class="section bg-linen-100">
+  <div class="container-site grid items-center gap-14 lg:grid-cols-2">
+    <div class="relative order-2 lg:order-1">
+      <div class="grid grid-cols-2 gap-4">
+        <img src="assets/img/threads-480.webp" alt="Spools of thread in rich colours" width="480" height="320" loading="lazy" class="photo aspect-[4/5]" />
+        <img src="assets/img/portrait-coat-480.webp" alt="Woman in a tailored checked coat" width="480" height="320" loading="lazy" class="photo mt-10 aspect-[4/5] object-[60%_50%]" />
+      </div>
+      <div class="absolute -bottom-6 left-1/2 w-max -translate-x-1/2 rounded-full bg-indigo-900 px-5 py-2.5 text-sm font-semibold text-white shadow-float">
+        <span class="text-marigold-400">Cut to your measurements,</span> not a size chart
+      </div>
+    </div>
+    <div class="order-1 lg:order-2">
+      <p class="eyebrow">Made to measure</p>
+      <h2>A tailor's care, with a marketplace's choice</h2>
+      <p class="lede mt-6">
+        Link your Open Tailor measurements once and every designer on Steeze works from them. Choose the cut, the fabric and the
+        finishing, then follow the piece as it is made.
+      </p>
+      <ul class="mt-8 space-y-4">
+        <li class="flex gap-3">
+          <span class="icon-tile h-9 w-9"><app-icon name="ruler" [size]="18" /></span>
+          <span class="pt-1.5 text-ink-700">Measurements are attached to every order automatically</span>
+        </li>
+        <li class="flex gap-3">
+          <span class="icon-tile h-9 w-9"><app-icon name="palette" [size]="18" /></span>
+          <span class="pt-1.5 text-ink-700">Fabric, colour, embroidery and buttons priced as you choose them</span>
+        </li>
+        <li class="flex gap-3">
+          <span class="icon-tile h-9 w-9"><app-icon name="clock" [size]="18" /></span>
+          <span class="pt-1.5 text-ink-700">Each design shows the designer's typical turnaround in days</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Steps -->
+<section class="section">
+  <div class="container-site">
+    <div class="flex flex-wrap items-end justify-between gap-6">
+      <div class="max-w-2xl">
+        <p class="eyebrow">How it works</p>
+        <h2>From browsing to wearing</h2>
+      </div>
+      <a routerLink="/how-it-works" class="btn-ghost">The full journey <app-icon name="arrow-right" [size]="18" /></a>
+    </div>
+
+    <ol class="relative mt-14 grid gap-10 md:grid-cols-4 md:gap-6">
+      <li class="pointer-events-none absolute left-7 right-[calc(25%-1.75rem)] top-7 hidden text-linen-300 stitch-x md:block" aria-hidden="true"></li>
+      @for (step of steps; track step.title; let i = $index) {
+        <li class="relative">
+          <div class="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-700 text-marigold-400 shadow-card">
+            <app-icon [name]="step.icon" [size]="24" />
+            <span class="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-marigold-500 text-xs font-bold text-indigo-900">{{ i + 1 }}</span>
+          </div>
+          <h3 class="mt-5">{{ step.title }}</h3>
+          <p class="mt-2 text-ink-600">{{ step.text }}</p>
+        </li>
+      }
     </ol>
   </div>
 </section>
 
-<section class="section">
-  <div class="container cta">
-    <h2>Ready to order something made for you?</h2>
-    <p>
-      Create an account, link your measurements once, and order from any
-      designer on the platform.
-    </p>
-    <div class="actions">
-      <a class="btn" routerLink="/how-it-works">Start with how it works</a>
-      <a class="btn btn-ghost" routerLink="/faq">Read the FAQ</a>
+<!-- Escrow explainer -->
+<section class="section bg-white">
+  <div class="container-site grid items-center gap-14 lg:grid-cols-[1fr_1.1fr]">
+    <div>
+      <p class="eyebrow">Escrow, explained</p>
+      <h2>Your money moves last</h2>
+      <p class="lede mt-6">
+        When you pay, the money leaves your account but does not reach the designer. Steeze holds it until you have the piece in
+        your hands and say you are happy. If a designer rejects your order, you are refunded in full.
+      </p>
+      <a routerLink="/faq" class="btn-ghost mt-8">Questions about payment <app-icon name="arrow-right" [size]="18" /></a>
+    </div>
+
+    <!-- Phones: the diagram's labels get too small, so show the same flow as a list -->
+    <ol class="space-y-3 sm:hidden">
+      <li class="flex items-center gap-4 rounded-card border border-linen-200 bg-linen-50 p-4">
+        <span class="icon-tile"><app-icon name="users" /></span>
+        <span><span class="block font-semibold text-indigo-900">You pay</span><span class="text-sm text-ink-600">The money leaves your account</span></span>
+      </li>
+      <li class="flex items-center gap-4 rounded-card bg-indigo-700 p-4 text-white">
+        <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-marigold-500 text-indigo-900"><app-icon name="lock" /></span>
+        <span><span class="block font-semibold">Steeze holds it</span><span class="text-sm text-indigo-200">While the piece is made and delivered</span></span>
+      </li>
+      <li class="flex items-center gap-4 rounded-card border border-linen-200 bg-linen-50 p-4">
+        <span class="icon-tile-warm"><app-icon name="scissors" /></span>
+        <span><span class="block font-semibold text-indigo-900">The designer is paid</span><span class="text-sm text-ink-600">Only after you confirm delivery</span></span>
+      </li>
+    </ol>
+
+    <figure class="hidden rounded-panel border border-linen-200 bg-linen-50 p-6 sm:block sm:p-10">
+      <svg viewBox="0 0 560 300" class="h-auto w-full" role="img" aria-labelledby="escrow-title escrow-desc">
+        <title id="escrow-title">How an escrow payment moves</title>
+        <desc id="escrow-desc">You pay Steeze. Steeze holds the money while the designer makes and ships the piece. When you confirm delivery, Steeze releases the payment to the designer.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="#22306b" />
+          </marker>
+        </defs>
+
+        <!-- You -->
+        <g>
+          <circle cx="70" cy="110" r="46" fill="#e6e9f6" />
+          <g transform="translate(46 86) scale(2)" fill="none" stroke="#22306b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
+          </g>
+          <text x="70" y="186" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#141b3d">You</text>
+        </g>
+
+        <!-- Escrow vault -->
+        <g>
+          <rect x="205" y="50" width="150" height="120" rx="22" fill="#22306b" />
+          <rect x="217" y="62" width="126" height="96" rx="14" fill="none" stroke="#f2a93b" stroke-width="2" stroke-dasharray="7 6" />
+          <g transform="translate(256 76) scale(2)" fill="none" stroke="#f2a93b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </g>
+          <text x="280" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#141b3d">Steeze escrow</text>
+        </g>
+
+        <!-- Designer -->
+        <g>
+          <circle cx="490" cy="110" r="46" fill="#fdf1dc" />
+          <g transform="translate(466 86) scale(2)" fill="none" stroke="#8a5612" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3" /><path d="M8.12 8.12 12 12" /><path d="M20 4 8.12 15.88" /><circle cx="6" cy="18" r="3" /><path d="M14.8 14.8 20 20" />
+          </g>
+          <text x="490" y="186" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="#141b3d">Designer</text>
+        </g>
+
+        <!-- Flows -->
+        <path d="M122 100 H196" stroke="#22306b" stroke-width="2.5" marker-end="url(#arrow)" />
+        <text x="159" y="88" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#52525f">You pay</text>
+
+        <path d="M364 100 H432" stroke="#22306b" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arrow)" />
+        <text x="398" y="88" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#52525f">Released</text>
+
+        <!-- Timeline -->
+        <g font-family="Inter, sans-serif" font-size="12" fill="#3b3b4a">
+          <line x1="70" y1="250" x2="490" y2="250" stroke="#d9ccb8" stroke-width="2" stroke-dasharray="6 6" />
+          <circle cx="70" cy="250" r="7" fill="#22306b" />
+          <circle cx="210" cy="250" r="7" fill="#22306b" />
+          <circle cx="350" cy="250" r="7" fill="#22306b" />
+          <circle cx="490" cy="250" r="9" fill="#f2a93b" stroke="#22306b" stroke-width="2" />
+          <text x="70" y="280" text-anchor="middle">Order paid</text>
+          <text x="210" y="280" text-anchor="middle">Made</text>
+          <text x="350" y="280" text-anchor="middle">Delivered</text>
+          <text x="490" y="280" text-anchor="middle" font-weight="600" fill="#141b3d">You confirm</text>
+        </g>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<!-- Designers band -->
+<section class="section relative overflow-hidden bg-linen-100">
+  <div class="container-site">
+    <div class="grid overflow-hidden rounded-panel bg-indigo-800 text-white shadow-float lg:grid-cols-2">
+      <div class="relative min-h-64">
+        <img src="assets/img/sewing-kit.webp" alt="Scissors, thread and pins on a designer's workbench" width="1024" height="576" loading="lazy" class="absolute inset-0 h-full w-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-r from-transparent to-indigo-800/70" aria-hidden="true"></div>
+      </div>
+      <div class="p-8 sm:p-12">
+        <p class="eyebrow eyebrow-light">For designers</p>
+        <h2 class="!text-white">You make the clothes. We handle the rest.</h2>
+        <p class="mt-5 text-lg text-indigo-200">
+          Customers pay before you cut a single piece of fabric. Steeze collects the money, sends the courier and handles returns,
+          for a 10% commission on completed orders and nothing else.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a class="btn-accent" routerLink="/for-designers">Sell on Steeze <app-icon name="arrow-right" [size]="18" /></a>
+          <a class="btn-ghost-light" routerLink="/pricing">See the fees</a>
+        </div>
+      </div>
     </div>
   </div>
 </section>
+
+<app-app-download title="Ready to order something made for you?" />

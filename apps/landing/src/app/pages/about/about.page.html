@@ -1,81 +1,74 @@
-<section class="section page-head">
-  <div class="container">
-    <h1>About Steeze</h1>
-    <p class="lede">
-      Bespoke clothing has always run on trust: you pay a tailor up front and
-      hope. Steeze replaces that with a marketplace where neither side has to
-      gamble on the other.
-    </p>
-  </div>
-</section>
+<app-page-header
+  eyebrow="About"
+  title="About Steeze"
+  lede="Bespoke clothing has always run on trust: you pay a tailor up front and hope. Steeze replaces that with a marketplace where neither side has to gamble on the other."
+  image="community"
+  imageAlt="Smiling women in bright head wraps"
+  imagePosition="50% 35%"
+/>
 
 <section class="section">
-  <div class="container two-col">
+  <div class="container-site grid gap-12 lg:grid-cols-2 lg:gap-20">
     <div>
-      <h2>The problem we set out to fix</h2>
-      <p>
-        Ordering something made to measure usually means finding a tailor by
-        word of mouth, paying a deposit with no protection, and chasing updates
-        by phone. Good designers lose work because new customers cannot tell
-        them apart from bad ones, and customers lose money when an order goes
-        wrong.
+      <span class="icon-tile-warm"><app-icon name="scissors" /></span>
+      <h2 class="mt-5">The problem we set out to fix</h2>
+      <p class="mt-5 text-lg text-ink-700">
+        Ordering something made to measure usually means finding a tailor by word of mouth, paying a deposit with no protection,
+        and chasing updates by phone. Good designers lose work because new customers cannot tell them apart from bad ones, and
+        customers lose money when an order goes wrong.
       </p>
-      <p>
-        Steeze puts a marketplace in the middle. Designers get discovered on
-        the strength of real completed work. Customers get pricing up front,
-        status they can follow, and a payment that only moves when they say so.
+      <p class="mt-4 text-lg text-ink-700">
+        Steeze puts a marketplace in the middle. Designers get discovered on the strength of real completed work. Customers get
+        pricing up front, status they can follow, and a payment that only moves when they say so.
       </p>
     </div>
     <div>
-      <h2>How we make money</h2>
-      <p>
-        A commission on completed orders. We do not charge listing fees or
-        subscriptions, and we do not take a cut of orders that fall through. If
-        a designer is not earning, neither are we.
+      <span class="icon-tile"><app-icon name="hand-coins" /></span>
+      <h2 class="mt-5">How we make money</h2>
+      <p class="mt-5 text-lg text-ink-700">
+        A commission on completed orders. We do not charge listing fees or subscriptions, and we do not take a cut of orders that
+        fall through. If a designer is not earning, neither are we.
       </p>
-      <p>
-        That also decides what we build: anything that helps an order get made,
-        delivered and confirmed is worth our time.
+      <p class="mt-4 text-lg text-ink-700">
+        That also decides what we build: anything that helps an order get made, delivered and confirmed is worth our time.
       </p>
     </div>
   </div>
 </section>
 
-<section class="section section-alt">
-  <div class="container">
-    <h2>What we hold ourselves to</h2>
-    <div class="grid grid-3">
-      <article class="card">
-        <h3>Money moves last</h3>
-        <p>
-          Funds sit in escrow until the customer confirms. That constraint
-          shapes the whole order lifecycle.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Ratings are earned</h3>
-        <p>
-          Only a completed transaction unlocks a rating, in both directions.
-          Reputation on Steeze reflects work actually done.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Prices are whole</h3>
-        <p>
-          Fabric, add-ons, size adjustments and delivery are all in the total
-          you see before you pay.
-        </p>
-      </article>
+<section class="section bg-indigo-900">
+  <div class="container-site">
+    <div class="max-w-2xl">
+      <p class="eyebrow eyebrow-light">Principles</p>
+      <h2 class="!text-white">What we hold ourselves to</h2>
+    </div>
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      @for (value of values; track value.title) {
+        <article class="rounded-card border border-white/10 bg-white/5 p-6">
+          <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marigold-500 text-indigo-900">
+            <app-icon [name]="value.icon" />
+          </span>
+          <h3 class="mt-5 !text-white">{{ value.title }}</h3>
+          <p class="mt-2 text-indigo-200">{{ value.text }}</p>
+        </article>
+      }
     </div>
   </div>
 </section>
 
 <section class="section">
-  <div class="container cta">
-    <h2>Want to be part of it?</h2>
-    <div class="actions">
-      <a class="btn" routerLink="/for-designers">Sell on Steeze</a>
-      <a class="btn btn-ghost" routerLink="/how-it-works">See how it works</a>
+  <div class="container-site grid items-center gap-12 lg:grid-cols-[1fr_1.2fr]">
+    <div class="grid grid-cols-2 gap-4">
+      <img src="assets/img/portrait-headwrap-480.webp" alt="Woman in a knitted head wrap, smiling" width="480" height="324" loading="lazy" class="photo aspect-[4/5]" />
+      <img src="assets/img/portrait-coat-480.webp" alt="Woman in a tailored checked coat" width="480" height="320" loading="lazy" class="photo mt-10 aspect-[4/5] object-[60%_50%]" />
+    </div>
+    <div>
+      <h2>Want to be part of it?</h2>
+      <p class="lede mt-5">Whether you make clothes or love wearing them made properly, there is a place for you on Steeze.</p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a class="btn-primary" routerLink="/for-designers">Sell on Steeze</a>
+        <a class="btn-ghost" routerLink="/how-it-works">See how it works</a>
+      </div>
     </div>
   </div>
 </section>

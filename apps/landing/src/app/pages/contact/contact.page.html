@@ -1,61 +1,37 @@
-<section class="section page-head">
-  <div class="container">
-    <h1>Contact Steeze</h1>
-    <p class="lede">
-      Pick the route that matches what you need and you will reach the right
-      people faster.
-    </p>
-  </div>
-</section>
+<app-page-header
+  eyebrow="Contact"
+  title="Contact Steeze"
+  lede="Pick the route that matches what you need and you will reach the right people faster."
+  image="portrait-smile"
+  imageAlt="Smiling woman with pink hair and gold earrings"
+  imagePosition="50% 30%"
+/>
 
 <section class="section">
-  <div class="container">
-    <div class="grid grid-3">
-      <article class="card">
-        <h3>Help with an order</h3>
-        <p>
-          Fastest route is the in-app support option on the order itself, so we
-          can see its full history.
-        </p>
-        <p><a href="mailto:support@steeze.com">support&#64;steeze.com</a></p>
-      </article>
-      <article class="card">
-        <h3>Designer applications</h3>
-        <p>
-          Questions about verification, payouts or listing your catalogue.
-        </p>
-        <p><a href="mailto:designers@steeze.com">designers&#64;steeze.com</a></p>
-      </article>
-      <article class="card">
-        <h3>Disputes and returns</h3>
-        <p>
-          Raise the return in the app first so the courier can be dispatched,
-          then write to us if you need a human.
-        </p>
-        <p><a href="mailto:disputes@steeze.com">disputes&#64;steeze.com</a></p>
-      </article>
-      <article class="card">
-        <h3>Press</h3>
-        <p>Interviews, brand assets and company background.</p>
-        <p><a href="mailto:press@steeze.com">press&#64;steeze.com</a></p>
-      </article>
-      <article class="card">
-        <h3>Partnerships</h3>
-        <p>Couriers, payment providers and fabric suppliers.</p>
-        <p><a href="mailto:partners@steeze.com">partners&#64;steeze.com</a></p>
-      </article>
-      <article class="card">
-        <h3>Privacy and data</h3>
-        <p>
-          Requests about your personal data, including deletion and access.
-        </p>
-        <p><a href="mailto:privacy@steeze.com">privacy&#64;steeze.com</a></p>
-      </article>
+  <div class="container-site">
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      @for (route of routes; track route.email) {
+        <article class="card flex flex-col">
+          <span class="icon-tile"><app-icon [name]="route.icon" /></span>
+          <h2 class="mt-5 !font-sans !text-base !font-semibold !tracking-normal">{{ route.title }}</h2>
+          <p class="mt-2 flex-1 text-ink-600">{{ route.text }}</p>
+          <a
+            [href]="'mailto:' + route.email"
+            class="mt-5 inline-flex items-center gap-2 self-start rounded-lg bg-indigo-50 px-3 py-2 text-sm font-semibold no-underline hover:bg-indigo-100"
+          >
+            <app-icon name="mail" [size]="16" />
+            {{ route.email }}
+          </a>
+        </article>
+      }
     </div>
 
-    <p class="footnote">
-      We answer support email within one business day. Return requests are
-      time-sensitive, so raise those in the app rather than by email.
-    </p>
+    <div class="mt-10 flex items-start gap-3 rounded-card border border-marigold-300 bg-marigold-50 p-5 text-sm text-ink-700">
+      <span class="mt-0.5 text-marigold-800"><app-icon name="clock" [size]="18" /></span>
+      <p>
+        We answer support email within one business day. Return requests are time-sensitive, so raise those in the app rather than
+        by email.
+      </p>
+    </div>
   </div>
 </section>

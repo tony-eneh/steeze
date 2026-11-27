@@ -1,152 +1,110 @@
-<section class="section page-head">
-  <div class="container">
-    <h1>Sell your designs on Steeze</h1>
-    <p class="lede">
-      You make the clothes. Steeze finds the customers, collects the money,
-      arranges the courier and handles the awkward conversations when an order
-      goes wrong.
-    </p>
-    <div class="actions">
-      <a class="btn" routerLink="/pricing">See what it costs</a>
+<app-page-header
+  eyebrow="For designers"
+  title="Sell your designs on Steeze"
+  lede="You make the clothes. Steeze finds the customers, collects the money, arranges the courier and handles the awkward conversations when an order goes wrong."
+  image="sewing-machine"
+  imageAlt="Orange fabric being stitched on a sewing machine"
+>
+  <app-download-button />
+  <a class="btn-ghost" routerLink="/pricing">See what it costs</a>
+</app-page-header>
+
+<!-- Numbers that matter -->
+<section class="border-b border-linen-200 bg-white" aria-label="Fees at a glance">
+  <dl class="container-site grid gap-8 py-10 sm:grid-cols-3">
+    <div>
+      <dt class="text-sm text-ink-600">Listing and subscription fees</dt>
+      <dd class="font-display text-4xl font-semibold text-indigo-900">₦0</dd>
+    </div>
+    <div>
+      <dt class="text-sm text-ink-600">Commission on completed orders</dt>
+      <dd class="font-display text-4xl font-semibold text-indigo-900">10%</dd>
+    </div>
+    <div>
+      <dt class="text-sm text-ink-600">Orders the customer has already paid for</dt>
+      <dd class="font-display text-4xl font-semibold text-indigo-900">Every one</dd>
+    </div>
+  </dl>
+</section>
+
+<section class="section">
+  <div class="container-site">
+    <div class="max-w-2xl">
+      <p class="eyebrow">What you get</p>
+      <h2>Run your atelier, not your admin</h2>
+    </div>
+    <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      @for (item of benefits; track item.title) {
+        <article class="card">
+          <span class="icon-tile"><app-icon [name]="item.icon" /></span>
+          <h3 class="mt-5">{{ item.title }}</h3>
+          <p class="mt-2 text-ink-600">{{ item.text }}</p>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section bg-indigo-900 text-white">
+  <div class="container-site grid items-center gap-14 lg:grid-cols-2">
+    <div>
+      <p class="eyebrow eyebrow-light">Getting started</p>
+      <h2 class="!text-white">Four steps to your first order</h2>
+      <ol class="mt-10 space-y-7">
+        @for (step of steps; track step.title; let i = $index) {
+          <li class="flex gap-5">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-marigold-500 font-display text-lg font-semibold text-indigo-900">{{ i + 1 }}</span>
+            <div>
+              <h3 class="!text-white">{{ step.title }}</h3>
+              <p class="mt-1 text-indigo-200">{{ step.text }}</p>
+            </div>
+          </li>
+        }
+      </ol>
+      <div class="mt-10"><app-download-button tone="marigold" /></div>
+    </div>
+    <div class="relative">
+      <div class="absolute -left-4 -top-4 h-full w-full rounded-panel border-2 border-dashed border-marigold-500/60" aria-hidden="true"></div>
+      <img
+        src="assets/img/sewing-kit.webp"
+        alt="Scissors, thread, bobbins and pins laid out on a workbench"
+        width="1024"
+        height="576"
+        loading="lazy"
+        class="photo relative aspect-[4/3] shadow-float"
+      />
     </div>
   </div>
 </section>
 
 <section class="section">
-  <div class="container">
-    <h2>What you get</h2>
-    <div class="grid grid-3">
-      <article class="card">
-        <h3>A catalogue that sells for you</h3>
-        <p>
-          Upload photos, set a base price, and define the fabrics, add-ons and
-          size-based pricing you offer. Customers see the true total before they
-          order.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Orders you can plan around</h3>
-        <p>
-          Accept or reject each order, set your own turnaround, and move it
-          through in-progress and ready-for-pickup as you work.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Payment you can count on</h3>
-        <p>
-          The customer pays before you cut a single piece of fabric. The money
-          is already held by Steeze when the order reaches you.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Couriers arranged for you</h3>
-        <p>
-          Mark an order ready and Steeze dispatches a courier to your shop. You
-          never have to negotiate delivery.
-        </p>
-      </article>
-      <article class="card">
-        <h3>A rating that reflects real work</h3>
-        <p>
-          Only customers who completed an order with you can rate you, and you
-          rate them back. No drive-by reviews.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Earnings in one place</h3>
-        <p>
-          Track held funds, released payouts and deductions from your dashboard
-          instead of reconciling transfers by hand.
-        </p>
-      </article>
+  <div class="container-site">
+    <div class="max-w-2xl">
+      <p class="eyebrow">Our side of the deal, and yours</p>
+      <h2>What is expected of you</h2>
+    </div>
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      @for (item of expectations; track item.title) {
+        <article class="card">
+          <span class="icon-tile-warm"><app-icon [name]="item.icon" /></span>
+          <h3 class="mt-5">{{ item.title }}</h3>
+          <p class="mt-2 text-ink-600">{{ item.text }}</p>
+        </article>
+      }
+    </div>
+    <div class="mt-12 flex flex-wrap items-center gap-3">
+      <a class="btn-primary" routerLink="/pricing">Check the fees</a>
+      <a class="btn-ghost" routerLink="/contact">Talk to us first</a>
     </div>
   </div>
 </section>
 
-<section class="section section-alt">
-  <div class="container">
-    <h2>Getting started</h2>
-    <ol class="steps">
-      <li>
-        <span class="step-number">1</span>
-        <div>
-          <h3>Register as a designer</h3>
-          <p>
-            Sign up with your business name and shop address. Your shop address
-            is where couriers collect from.
-          </p>
-        </div>
-      </li>
-      <li>
-        <span class="step-number">2</span>
-        <div>
-          <h3>Get verified</h3>
-          <p>
-            The Steeze team reviews new designer profiles. Verified designers
-            carry a badge on their listings.
-          </p>
-        </div>
-      </li>
-      <li>
-        <span class="step-number">3</span>
-        <div>
-          <h3>Publish your first designs</h3>
-          <p>
-            Add photos, fabrics, add-ons and sizes. Keep a design unpublished
-            while you are still setting it up.
-          </p>
-        </div>
-      </li>
-      <li>
-        <span class="step-number">4</span>
-        <div>
-          <h3>Start taking orders</h3>
-          <p>
-            You are notified as orders come in, and paid once each customer
-            confirms delivery.
-          </p>
-        </div>
-      </li>
-    </ol>
-  </div>
-</section>
-
-<section class="section">
-  <div class="container">
-    <h2>What is expected of you</h2>
-    <div class="grid grid-3">
-      <article class="card">
-        <h3>Accurate listings</h3>
-        <p>
-          Photos should be of your own work, and prices should reflect what you
-          will actually charge.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Honest turnarounds</h3>
-        <p>
-          Set an estimate you can hit. Repeatedly missing it affects your
-          standing on the platform.
-        </p>
-      </article>
-      <article class="card">
-        <h3>Standing behind your work</h3>
-        <p>
-          If a piece is returned because the work was not up to standard, the
-          flat return courier fee comes out of your held funds.
-        </p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section section-alt">
-  <div class="container cta">
-    <h2>Ready to list your work?</h2>
-    <p>Register as a designer in the Steeze app and publish your first design.</p>
-    <div class="actions">
-      <a class="btn" routerLink="/pricing">Check the fees</a>
-      <a class="btn btn-ghost" routerLink="/contact">Talk to us first</a>
-    </div>
-  </div>
-</section>
+<app-app-download
+  title="Ready to list your work?"
+  lede="Designers run their whole shop from the Steeze app: listings, incoming orders, status updates and earnings."
+  [points]="[
+    { icon: 'camera', text: 'Publish designs with photos, fabrics, add-ons and size pricing.' },
+    { icon: 'bell', text: 'Get notified the moment a paid order comes in.' },
+    { icon: 'wallet', text: 'See held funds, released payouts and deductions at a glance.' }
+  ]"
+/>
