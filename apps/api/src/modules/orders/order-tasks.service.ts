@@ -1,9 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, PaymentStatus, TransactionType } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 
+export interface AutoConfirmRunResult {
+  found: number;
+  confirmed: number;
+  skipped: number;
+  failed: number;
+}
+
+/**
+ * Auto-confirms delivered orders whose confirmation window has passed.
+ *
+ * Nothing schedules this in-process: serverless hosts do not keep timers
+ * alive, and running it hourly costs invocations for no benefit. It is
+ * triggered by Vercel Cron once a week (GET /tasks/auto-confirm, see
+ * apps/api/vercel.json) or manually by an admin (POST /tasks/auto-confirm).
+ */
 @Injectable()
 export class OrderTasksService {
   private readonly logger = new Logger(OrderTasksService.name);
@@ -13,9 +27,14 @@ export class OrderTasksService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-  @Cron(CronExpression.EVERY_HOUR)
-  async autoConfirmDeliveredOrders() {
+  async autoConfirmDeliveredOrders(): Promise<AutoConfirmRunResult> {
     this.logger.log('Running auto-confirmation task for delivered orders...');
+    const result: AutoConfirmRunResult = {
+      found: 0,
+      confirmed: 0,
+      skipped: 0,
+      failed: 0,
+    };
 
     try {
       // Get auto_confirm_days setting
@@ -38,39 +57,49 @@ export class OrderTasksService {
         },
       });
 
+      result.found = ordersToConfirm.length;
       this.logger.log(`Found ${ordersToConfirm.length} orders to auto-confirm`);
 
       // Process each order
       for (const order of ordersToConfirm) {
         try {
-          const result = await this.autoConfirmOrder(order.id);
+          const confirmed = await this.autoConfirmOrder(order.id);
+
+          if (!confirmed) {
+            // Confirmed, returned or auto-confirmed by an overlapping run
+            // between the query above and this transaction.
+            result.skipped += 1;
+            continue;
+          }
 
           await this.notificationsService.notifyOrderUpdate(
-            result.customerId,
-            result.orderId,
-            result.orderNumber,
+            confirmed.customerId,
+            confirmed.orderId,
+            confirmed.orderNumber,
             OrderStatus.AUTO_CONFIRMED,
           );
 
           await this.notificationsService.notifyOrderUpdate(
-            result.designerUserId,
-            result.orderId,
-            result.orderNumber,
+            confirmed.designerUserId,
+            confirmed.orderId,
+            confirmed.orderNumber,
             OrderStatus.AUTO_CONFIRMED,
           );
 
-          if (result.releasedAmount !== null) {
+          if (confirmed.releasedAmount !== null) {
             await this.notificationsService.notifyPaymentUpdate(
-              result.designerUserId,
-              result.orderId,
-              result.orderNumber,
+              confirmed.designerUserId,
+              confirmed.orderId,
+              confirmed.orderNumber,
               'released',
-              result.releasedAmount,
+              confirmed.releasedAmount,
             );
           }
 
+          result.confirmed += 1;
           this.logger.log(`Auto-confirmed order ${order.orderNumber}`);
         } catch (error) {
+          result.failed += 1;
           const message =
             error instanceof Error ? error.message : 'Unknown error';
           this.logger.error(
@@ -83,7 +112,10 @@ export class OrderTasksService {
       this.logger.log('Auto-confirmation task completed');
     } catch (error) {
       this.logger.error('Error in auto-confirmation task:', error);
+      throw error;
     }
+
+    return result;
   }
 
   private async autoConfirmOrder(orderId: string) {
@@ -104,14 +136,21 @@ export class OrderTasksService {
         throw new Error('Order not found');
       }
 
-      // Update order status to AUTO_CONFIRMED
-      const updatedOrder = await tx.order.update({
-        where: { id: orderId },
+      // Only move the order if it is still DELIVERED. A manual run and the
+      // scheduled run can overlap, and releasing escrow twice must not happen.
+      const transitioned = await tx.order.updateMany({
+        where: { id: orderId, status: OrderStatus.DELIVERED },
         data: {
           status: OrderStatus.AUTO_CONFIRMED,
           confirmedAt: new Date(),
         },
       });
+
+      if (transitioned.count === 0) {
+        return null;
+      }
+
+      const updatedOrder = { id: order.id, orderNumber: order.orderNumber };
 
       // Create status history
       await tx.orderStatusHistory.create({
