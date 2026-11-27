@@ -1,6 +1,8 @@
-/* Prebuilt Material theme. Compiling the SCSS theming API instead pulls in
-   @material/typography, which sass cannot resolve from pnpm's store layout. */
-@import "@angular/material/prebuilt-themes/indigo-pink.css";
+/* Angular Material's indigo-pink prebuilt theme, recoloured with the Steeze
+   palette by brand/scripts/build_assets.py. Compiling the SCSS theming API
+   instead pulls in @material/typography, which sass cannot resolve from
+   pnpm's store layout. */
+@import "./theme/steeze-material.css";
 
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
@@ -16,32 +18,88 @@
 
 
 :root {
-  --ion-font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
-  --ion-color-primary: #1b4b66;
-  --ion-color-primary-rgb: 27, 75, 102;
+  /* Steeze brand (brand/BRAND.md) mapped onto Ionic's colour slots */
+  --ion-font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --ion-color-primary: #22306b;
+  --ion-color-primary-rgb: 34, 48, 107;
   --ion-color-primary-contrast: #ffffff;
   --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #184258;
-  --ion-color-primary-tint: #325b74;
+  --ion-color-primary-shade: #1b2654;
+  --ion-color-primary-tint: #2e3f87;
 
-  --ion-color-secondary: #f0b429;
-  --ion-color-secondary-rgb: 240, 180, 41;
-  --ion-color-secondary-contrast: #1f1f1f;
-  --ion-color-secondary-contrast-rgb: 31, 31, 31;
-  --ion-color-secondary-shade: #d3a024;
-  --ion-color-secondary-tint: #f2bc3f;
+  --ion-color-secondary: #f2a93b;
+  --ion-color-secondary-rgb: 242, 169, 59;
+  --ion-color-secondary-contrast: #141b3d;
+  --ion-color-secondary-contrast-rgb: 20, 27, 61;
+  --ion-color-secondary-shade: #d88b16;
+  --ion-color-secondary-tint: #f5bb5e;
 
-  --ion-background-color: #f7f4ef;
-  --ion-text-color: #1f1f1f;
+  --ion-color-tertiary: #a8432b;
+  --ion-color-tertiary-rgb: 168, 67, 43;
+  --ion-color-tertiary-contrast: #ffffff;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade: #8a3624;
+  --ion-color-tertiary-tint: #c4573a;
+
+  --ion-color-success: #2f7d5b;
+  --ion-color-success-rgb: 47, 125, 91;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #296e50;
+  --ion-color-success-tint: #448a6b;
+
+  --ion-color-warning: #f2a93b;
+  --ion-color-warning-rgb: 242, 169, 59;
+  --ion-color-warning-contrast: #141b3d;
+  --ion-color-warning-contrast-rgb: 20, 27, 61;
+  --ion-color-warning-shade: #d88b16;
+  --ion-color-warning-tint: #f5bb5e;
+
+  --ion-color-danger: #b42318;
+  --ion-color-danger-rgb: 180, 35, 24;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #9e1f15;
+  --ion-color-danger-tint: #bc392f;
+
+  --ion-color-medium: #6b6b7b;
+  --ion-color-medium-rgb: 107, 107, 123;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #5e5e6c;
+  --ion-color-medium-tint: #7a7a88;
+
+  --ion-background-color: #fbf8f3;
+  --ion-background-color-rgb: 251, 248, 243;
+  --ion-text-color: #1a1a24;
+  --ion-text-color-rgb: 26, 26, 36;
+  --ion-border-color: #eae1d2;
+  --ion-card-background: #ffffff;
+}
+
+/* Marigold Material buttons need dark text to pass contrast (brand/BRAND.md) */
+.mat-accent {
+  --mdc-filled-button-label-text-color: #141b3d;
+  --mdc-protected-button-label-text-color: #141b3d;
 }
 
 h1,
 h2,
 h3,
 ion-title {
-  font-family: 'Playfair Display', 'Space Grotesk', serif;
+  font-family: 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 50;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 ion-content {
   --background: var(--ion-background-color);
+}
+
+ion-card {
+  border-radius: 14px;
+  border: 1px solid #eae1d2;
+  box-shadow: 0 1px 2px rgba(20, 27, 61, 0.06), 0 8px 24px -12px rgba(20, 27, 61, 0.18);
 }

@@ -1,14 +1,22 @@
+.auth-logo {
+  display: block;
+  height: 38px;
+  width: auto;
+  margin: 12px auto 24px;
+}
+
 .auth-card {
   background: #ffffff;
   border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.08);
+  border: 1px solid #eae1d2;
+  box-shadow: 0 1px 2px rgba(20, 27, 61, 0.06), 0 8px 24px -12px rgba(20, 27, 61, 0.18);
 }
 
 .subtitle {
   margin-top: 4px;
   margin-bottom: 20px;
-  color: #5b5b5b;
+  color: #52525f;
 }
 
 .grid {
@@ -25,7 +33,7 @@
 .designer-block {
   padding: 12px;
   border-radius: 12px;
-  background: #f6f1e8;
+  background: #f5efe5;
   margin-bottom: 16px;
 }
 
@@ -35,6 +43,6 @@
 }
 
 .error {
-  color: #b00020;
+  color: #b42318;
   margin: 0 0 12px;
 }
