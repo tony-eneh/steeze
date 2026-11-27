@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import { ApiResponse } from '../models/api.models';
+import { environment } from '../../../environments/environment';
 
 type DevicePlatform = 'ANDROID' | 'IOS' | 'WEB';
 
@@ -13,7 +14,8 @@ const STORED_TOKEN_KEY = 'steeze.push.token';
 
 /**
  * Registers the device with FCM and keeps the token in sync with the API.
- * On web there is no native push channel, so every method is a no-op.
+ * On web, or while push is disabled in the environment, every method is a
+ * no-op.
  */
 @Injectable({ providedIn: 'root' })
 export class PushNotificationsService {
@@ -26,7 +28,7 @@ export class PushNotificationsService {
   ) {}
 
   get isSupported(): boolean {
-    return Capacitor.isNativePlatform();
+    return environment.pushEnabled && Capacitor.isNativePlatform();
   }
 
   /**
