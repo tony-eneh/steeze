@@ -7,18 +7,75 @@ environment for it to work.
 
 | App | Path | Host | URL |
 |-----|------|------|-----|
-| API (NestJS) | `apps/api` | Render (Docker web service `steeze-api`) | https://steeze-api.onrender.com |
+| API (NestJS) | `apps/api` | Vercel (project `steeze-api`, one function) | https://steeze-api-nine.vercel.app |
 | Landing (Angular SSR) | `apps/landing` | Vercel / any Node host | https://steeze.com |
 | Admin (Angular SPA) | `apps/admin` | Vercel / any static host | https://admin.steeze.com |
-| Mobile (Ionic) | `apps/mobile` | Web build, or Capacitor for stores | – |
+| Mobile (Ionic) | `apps/mobile` | Android APK on Cloudflare R2 (`steeze-downloads`) | https://pub-cb940773e9c2482fa14ae30a0963b3d0.r2.dev/steeze.apk |
 
-Postgres is a Render managed instance. Redis is expected at `REDIS_URL`.
+Postgres is Neon (project `steeze`, id `snowy-tree-50453806`, aws-us-east-1).
+The API connects through the pooled endpoint; run migrations against the direct
+(non-pooler) endpoint. Nothing reads Redis yet: `REDIS_URL` is only required by
+env validation, so production carries a placeholder value.
 
 ---
 
 ## API
 
-### Build and start
+### Vercel (current)
+
+`steeze-api` is a Vercel project in the `tonyenehs-projects` scope with Root
+Directory `apps/api` and framework preset Other. `apps/api/vercel.json`:
+
+- installs with `--prod=false` so `prisma` and `@nestjs/cli` are present even if
+  `NODE_ENV=production` is set at build time
+- runs `prisma generate` and `nest build`
+- serves everything through `apps/api/api/index.js`, which boots the compiled
+  app from `dist/src/app.factory.js` once per function instance
+
+`src/app.factory.ts` holds all app setup, shared by `main.ts` (long-running
+server) and the Vercel function. Vercel's NestJS preset is deliberately not
+used: it re-type-checks `src/main.ts` itself and, under pnpm, resolves the
+Express types differently and fails.
+
+Deploy from the **repo root** (so the workspace and lockfile are uploaded):
+
+```bash
+vercel deploy --prod --scope tonyenehs-projects
+```
+
+
+The project is connected to `tony-eneh/steeze`, so pushes to `main` deploy it.
+
+#### Auto-confirm job
+
+Nothing runs on a timer inside the app. Auto-confirming delivered orders past
+their window (and releasing escrow) runs only when triggered:
+
+- **Weekly**, by Vercel Cron: Mondays 06:00 UTC (`crons` in
+  `apps/api/vercel.json`), calling `GET /api/v1/tasks/auto-confirm` with
+  `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` the endpoint
+  rejects every call.
+- **Manually**, by an admin: `POST /api/v1/tasks/auto-confirm` with an admin
+  access token, or the cron job's Run button in the Vercel dashboard.
+
+Both return `{ found, confirmed, skipped, failed }`. Each order is moved out
+of `DELIVERED` with a conditional update inside the transaction, so
+overlapping runs cannot release escrow twice. Because the job is weekly, an
+order can sit in `DELIVERED` for up to about nine days (two-day window plus
+up to a week) unless someone triggers a run.
+
+Do not reintroduce an hourly schedule: each run is a billed function
+invocation.
+
+Migrations are not applied on deploy. Run them before deploying a schema change:
+
+```bash
+DATABASE_URL="<neon direct url>" pnpm --filter api exec prisma migrate deploy
+```
+
+### Docker (Render or any container host)
+
+#### Build and start
 
 The image is built from `apps/api/Dockerfile` with the **repo root** as the
 Docker context, because the build needs `pnpm-workspace.yaml` and the root
@@ -31,7 +88,7 @@ without stripping quotes, so a quoted inline shell command is exec'd as a
 single binary name and the container exits 127. **Leave the Render start
 command empty** so the image's `CMD` is used.
 
-### Health checks
+#### Health checks
 
 - `GET /api/v1/health` – liveness, no dependencies touched.
 - `GET /api/v1/health/ready` – readiness, includes a database round trip.
@@ -58,6 +115,7 @@ Set the Render health check path to `/api/v1/health`.
 | `EMAIL_FROM` | no | Default `noreply@steeze.com` |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | for uploads | Without these, `POST /media/upload` returns 503 |
 | `FIREBASE_PROJECT_ID` / `_CLIENT_EMAIL` / `_PRIVATE_KEY` | for push | Without these, push delivery is a no-op |
+| `CRON_SECRET` | for the weekly job | Bearer token Vercel Cron sends to `/tasks/auto-confirm` |
 | `RUN_DB_SEED` | no | Set to `true` to run the seed step on boot |
 
 Optional integrations degrade to no-ops rather than failing at boot, so the API
@@ -68,7 +126,7 @@ starts with only the four required variables set.
 Point the Paystack dashboard webhook at:
 
 ```
-https://steeze-api.onrender.com/api/v1/payments/webhook
+https://steeze-api-nine.vercel.app/api/v1/payments/webhook
 ```
 
 Signatures are verified against the raw request body. Do not put a proxy in
@@ -156,18 +214,38 @@ Whatever origin it lands on must be in the API's `CORS_ORIGINS`.
 pnpm --filter mobile build
 ```
 
-Produces a web build in `apps/mobile/dist/mobile/browser`. For app stores, add
-the Capacitor native platforms and sync:
+Produces a web build in `apps/mobile/dist/mobile/browser`. The Android project
+lives in `apps/mobile/android` (Capacitor 8, app id `com.steeze.app`). Build a
+signed release APK with JDK 21:
 
 ```bash
-pnpm --filter mobile exec cap add android
-pnpm --filter mobile exec cap add ios
-pnpm --filter mobile exec cap sync
+pnpm --filter mobile build
+pnpm --filter mobile exec cap sync android
+cd apps/mobile/android && ./gradlew assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
 ```
+
+Release signing reads `apps/mobile/android/keystore.properties` (git-ignored).
+The keystore and its properties are kept outside the repo; losing the keystore
+means existing installs cannot be updated. Bump `versionCode` in
+`android/app/build.gradle` for every release.
+
+Publish to the `steeze-downloads` R2 bucket, both as the stable link and a
+versioned copy:
+
+```bash
+cf r2 buckets objects upload steeze.apk --bucket-name steeze-downloads   --file app/build/outputs/apk/release/app-release.apk   --content-type application/vnd.android.package-archive
+```
+
+The Android web view's origin is `https://localhost`, which must stay in the
+API's `CORS_ORIGINS`.
 
 Push notifications need the Firebase config files (`google-services.json`,
 `GoogleService-Info.plist`) added to the native projects, matched by the
-`FIREBASE_*` variables on the API. On web, push registration is a no-op.
+`FIREBASE_*` variables on the API, and then `pushEnabled: true` in
+`environment.prod.ts`. Registering with FCM without `google-services.json`
+crashes the Android app, which is why the flag ships off. On web, push
+registration is a no-op.
 
 ---
 
@@ -196,7 +274,7 @@ the suite. Adding a migration therefore also exercises it in CI.
 
 ## Rollback
 
-Render keeps previous images; redeploy the last known-good deploy from the
-dashboard. Prisma migrations are not automatically reversed, so a rollback
+On Vercel, promote the last known-good deployment (`vercel rollback` or the
+dashboard). Render keeps previous images the same way. Prisma migrations are not automatically reversed, so a rollback
 across a schema change needs a compensating migration rather than just an
 image rollback.
