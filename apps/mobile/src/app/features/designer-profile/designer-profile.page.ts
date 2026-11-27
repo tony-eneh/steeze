@@ -1,5 +1,19 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardTitle,
+  IonChip,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonThumbnail,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { DesignerService } from '../../core/services/designer.service';
@@ -11,7 +25,25 @@ import {
 @Component({
   selector: 'app-designer-profile',
   standalone: true,
-  imports: [IonicModule, RouterModule, NgFor, NgIf, DecimalPipe],
+  imports: [
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardTitle,
+    IonChip,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonThumbnail,
+    IonTitle,
+    IonToolbar,
+    RouterModule,
+    NgFor,
+    NgIf,
+    DecimalPipe
+  ],
   templateUrl: './designer-profile.page.html',
   styleUrl: './designer-profile.page.scss'
 })

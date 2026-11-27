@@ -1,5 +1,17 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule, ToastController } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonTitle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { DatePipe, DecimalPipe, NgIf } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { DesignerService } from '../../core/services/designer.service';
@@ -9,7 +21,21 @@ import { readApiError } from '../../core/services/api-error';
 @Component({
   selector: 'app-designer-order-detail',
   standalone: true,
-  imports: [IonicModule, NgIf, DatePipe, DecimalPipe],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonTitle,
+    IonToolbar,
+    NgIf,
+    DatePipe,
+    DecimalPipe
+  ],
   templateUrl: './designer-order-detail.page.html',
   styleUrl: './designer-order-detail.page.scss'
 })

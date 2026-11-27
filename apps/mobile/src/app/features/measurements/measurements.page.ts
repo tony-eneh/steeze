@@ -1,5 +1,22 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule, ToastController } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonTitle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { KeyValuePipe, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MeasurementsService } from '../../core/services/measurements.service';
@@ -9,7 +26,27 @@ import { readApiError } from '../../core/services/api-error';
 @Component({
   selector: 'app-measurements',
   standalone: true,
-  imports: [IonicModule, FormsModule, NgIf, NgFor, KeyValuePipe],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonNote,
+    IonTitle,
+    IonToolbar,
+    FormsModule,
+    NgIf,
+    NgFor,
+    KeyValuePipe
+  ],
   templateUrl: './measurements.page.html',
   styleUrl: './measurements.page.scss'
 })

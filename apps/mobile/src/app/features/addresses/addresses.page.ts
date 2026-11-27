@@ -1,5 +1,22 @@
 import { Component, OnInit } from '@angular/core';
-import { AlertController, IonicModule, ToastController } from '@ionic/angular';
+import {
+  AlertController,
+  IonBadge,
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonTitle,
+  IonToggle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountService } from '../../core/services/account.service';
@@ -10,7 +27,26 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 @Component({
   selector: 'app-addresses',
   standalone: true,
-  imports: [IonicModule, FormsModule, NgFor, NgIf, EmptyStateComponent],
+  imports: [
+    IonBadge,
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonTitle,
+    IonToggle,
+    IonToolbar,
+    FormsModule,
+    NgFor,
+    NgIf,
+    EmptyStateComponent
+  ],
   templateUrl: './addresses.page.html',
   styleUrl: './addresses.page.scss'
 })

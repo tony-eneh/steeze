@@ -1,5 +1,19 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonBadge,
+  IonButton,
+  IonButtons,
+  IonCard,
+  IonCardContent,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Router } from '@angular/router';
 import { NotificationsService } from '../../core/services/notifications.service';
@@ -9,7 +23,25 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [IonicModule, NgFor, NgIf, DatePipe, EmptyStateComponent],
+  imports: [
+    IonBadge,
+    IonButton,
+    IonButtons,
+    IonCard,
+    IonCardContent,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonNote,
+    IonTitle,
+    IonToolbar,
+    NgFor,
+    NgIf,
+    DatePipe,
+    EmptyStateComponent
+  ],
   templateUrl: './notifications.page.html',
   styleUrl: './notifications.page.scss'
 })

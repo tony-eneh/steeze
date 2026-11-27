@@ -1,5 +1,21 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCheckbox,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonListHeader,
+  IonNote,
+  IonRadio,
+  IonRadioGroup,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -9,7 +25,28 @@ import { DesignDetail } from '../../core/models/design.models';
 @Component({
   selector: 'app-design-detail',
   standalone: true,
-  imports: [IonicModule, FormsModule, NgFor, NgIf, DecimalPipe, RouterModule],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCheckbox,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonListHeader,
+    IonNote,
+    IonRadio,
+    IonRadioGroup,
+    IonTitle,
+    IonToolbar,
+    FormsModule,
+    NgFor,
+    NgIf,
+    DecimalPipe,
+    RouterModule
+  ],
   templateUrl: './design-detail.page.html',
   styleUrl: './design-detail.page.scss'
 })

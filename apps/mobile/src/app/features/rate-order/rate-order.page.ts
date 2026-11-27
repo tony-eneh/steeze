@@ -1,5 +1,21 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule, ToastController } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonRange,
+  IonTextarea,
+  IonTitle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -9,7 +25,24 @@ import { readApiError } from '../../core/services/api-error';
 @Component({
   selector: 'app-rate-order',
   standalone: true,
-  imports: [IonicModule, FormsModule, NgIf],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonRange,
+    IonTextarea,
+    IonTitle,
+    IonToolbar,
+    FormsModule,
+    NgIf
+  ],
   templateUrl: './rate-order.page.html',
   styleUrl: './rate-order.page.scss'
 })

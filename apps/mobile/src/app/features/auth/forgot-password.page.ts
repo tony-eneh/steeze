@@ -1,5 +1,11 @@
 import { Component } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import { NgIf } from '@angular/common';
+import {
+  IonContent,
+  IonHeader,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,7 +17,11 @@ import { AuthService } from '../../core/services/auth.service';
   selector: 'app-forgot-password',
   standalone: true,
   imports: [
-    IonicModule,
+    NgIf,
+    IonContent,
+    IonHeader,
+    IonTitle,
+    IonToolbar,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,

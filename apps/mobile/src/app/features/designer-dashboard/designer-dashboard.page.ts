@@ -1,5 +1,19 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { DesignerService } from '../../core/services/designer.service';
@@ -14,7 +28,25 @@ const ACTIONABLE = ['PAID', 'ACCEPTED', 'IN_PROGRESS'];
 @Component({
   selector: 'app-designer-dashboard',
   standalone: true,
-  imports: [IonicModule, RouterModule, NgFor, NgIf, DecimalPipe],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonNote,
+    IonTitle,
+    IonToolbar,
+    RouterModule,
+    NgFor,
+    NgIf,
+    DecimalPipe
+  ],
   templateUrl: './designer-dashboard.page.html',
   styleUrl: './designer-dashboard.page.scss'
 })

@@ -1,5 +1,20 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { DecimalPipe, NgIf } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { DesignerService } from '../../core/services/designer.service';
@@ -9,7 +24,25 @@ import { DesignerEarnings } from '../../core/models/designer.models';
 @Component({
   selector: 'app-wallet',
   standalone: true,
-  imports: [IonicModule, RouterModule, NgIf, DecimalPipe],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonNote,
+    IonTitle,
+    IonToolbar,
+    RouterModule,
+    NgIf,
+    DecimalPipe
+  ],
   templateUrl: './wallet.page.html',
   styleUrl: './wallet.page.scss'
 })
