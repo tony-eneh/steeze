@@ -53,3 +53,10 @@ temp
 
 # Vercel CLI link metadata
 .vercel
+
+# Personal task list
+TODO.md
+
+# Fonts downloaded by brand/scripts/build_assets.py
+brand/.fonts
+__pycache__
