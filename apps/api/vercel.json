@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile --prod=false",
+  "buildCommand": "pnpm exec prisma generate && pnpm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "dist/**",
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    { "path": "/api/v1/tasks/auto-confirm", "schedule": "0 6 * * 1" }
+  ],
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+}

@@ -22,6 +22,9 @@ export const configValidationSchema = Joi.object({
   // Comma separated list of browser origins allowed in addition to localhost
   CORS_ORIGINS: Joi.string().allow('').default(''),
 
+  // Bearer token Vercel Cron sends to scheduled task endpoints
+  CRON_SECRET: Joi.string().optional(),
+
   // Platform
   PLATFORM_NAME: Joi.string().default('Steeze'),
   PLATFORM_URL: Joi.string().default('https://steeze.com'),
