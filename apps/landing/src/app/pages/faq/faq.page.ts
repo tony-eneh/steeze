@@ -1,19 +1,130 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
+import { IconComponent } from '../../components/icon.component';
+import { PageHeaderComponent } from '../../components/page-header.component';
+
+interface FaqGroup {
+  id: string;
+  icon: string;
+  title: string;
+  items: { q: string; a: string }[];
+}
 
 @Component({
   standalone: true,
   selector: 'app-faq-page',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent, PageHeaderComponent],
   templateUrl: './faq.page.html'
 })
 export class FaqPage {
+  readonly groups: FaqGroup[] = [
+    {
+      id: 'ordering',
+      icon: 'wallet',
+      title: 'Ordering and payment',
+      items: [
+        {
+          q: 'When is the designer actually paid?',
+          a: 'Not when you pay. Steeze holds your payment in escrow and releases it to the designer only after you confirm the delivered order, or after the 2-day confirmation window closes.'
+        },
+        {
+          q: 'What happens if a designer rejects my order?',
+          a: 'The order is cancelled and your payment is refunded in full. Nothing is deducted.'
+        },
+        {
+          q: 'Which payment methods can I use?',
+          a: 'Checkout runs on Paystack, so any card or bank method Paystack supports in your country works.'
+        },
+        {
+          q: 'How long will my order take?',
+          a: "Each design shows the designer's estimated production time in days. Courier delivery is on top of that and depends on your address."
+        }
+      ]
+    },
+    {
+      id: 'fit',
+      icon: 'ruler',
+      title: 'Measurements and fit',
+      items: [
+        {
+          q: 'How do I give my measurements?',
+          a: 'Link your Open Tailor profile to your Steeze account once. Your measurements are then attached to every order you place, and you can update them at any time.'
+        },
+        {
+          q: 'What if the fit is wrong?',
+          a: 'Raise a return within 2 days of delivery. If the piece does not match the measurements you supplied, the return courier fee is deducted from the designer rather than charged to you.'
+        }
+      ]
+    },
+    {
+      id: 'returns',
+      icon: 'rotate-ccw',
+      title: 'Returns',
+      items: [
+        {
+          q: 'How long do I have to return something?',
+          a: '2 calendar days from delivery. After that the order auto-confirms and funds are released.'
+        },
+        {
+          q: 'Do I have to arrange the return myself?',
+          a: 'No. Steeze dispatches a courier to collect the piece from you and return it to the designer.'
+        },
+        {
+          q: 'Can I return something just because I changed my mind?',
+          a: 'These are made-to-order pieces cut to your measurements, so change-of-mind returns are not guaranteed. Returns exist for work that does not match what was ordered.'
+        }
+      ]
+    },
+    {
+      id: 'app',
+      icon: 'smartphone',
+      title: 'The app',
+      items: [
+        {
+          q: 'Where do I get the Steeze app?',
+          a: 'Download the Android app straight from this site with any of the "Download for Android" buttons. It needs Android 7.0 or later.'
+        },
+        {
+          q: 'Android says the file might be harmful or blocks the install. What do I do?',
+          a: 'The app is installed from an APK file rather than an app store, so Android asks before installing it. Open the downloaded file, and if prompted, allow your browser to install unknown apps, then return and tap Install.'
+        },
+        {
+          q: 'Is there an iPhone app?',
+          a: 'No. At the moment the Steeze app is available for Android only.'
+        }
+      ]
+    },
+    {
+      id: 'designers',
+      icon: 'scissors',
+      title: 'For designers',
+      items: [
+        {
+          q: 'What does it cost to list?',
+          a: 'Nothing. Steeze takes a 10% commission on completed orders and charges no listing or subscription fee.'
+        },
+        {
+          q: 'When do I get paid?',
+          a: 'When the customer confirms the delivered order, or automatically once the 2-day window closes without a return request.'
+        },
+        {
+          q: 'Who pays for a return courier?',
+          a: 'Where the return is because the work was not up to standard, the flat fee is deducted from your held funds.'
+        },
+        {
+          q: 'Can I rate customers?',
+          a: 'Yes. Ratings are bidirectional and unlock for both parties once an order is confirmed.'
+        }
+      ]
+    }
+  ];
+
   constructor(seo: SeoService) {
     seo.apply({
       title: 'Frequently asked questions',
       description:
-        'Answers on escrow payments, the 2-day return window, measurements, delivery times, designer payouts and ratings on Steeze.',
+        'Answers on escrow payments, the 2-day return window, measurements, delivery times, designer payouts, ratings and installing the Steeze app.',
       path: 'faq'
     });
   }
