@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Steeze</string>
+    <string name="title_activity_main">Steeze</string>
+    <string name="package_name">com.steeze.app</string>
+    <string name="custom_url_scheme">com.steeze.app</string>
+</resources>
