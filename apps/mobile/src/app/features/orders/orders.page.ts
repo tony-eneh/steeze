@@ -1,5 +1,15 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonCard,
+  IonCardContent,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { NgFor, NgIf } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { OrdersService } from '../../core/services/orders.service';
@@ -11,7 +21,15 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
   selector: 'app-orders',
   standalone: true,
   imports: [
-    IonicModule,
+    IonCard,
+    IonCardContent,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonTitle,
+    IonToolbar,
     NgFor,
     NgIf,
     RouterModule,

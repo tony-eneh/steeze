@@ -1,5 +1,20 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule, ToastController } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonTitle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountService } from '../../core/services/account.service';
@@ -9,7 +24,23 @@ import { readApiError } from '../../core/services/api-error';
 @Component({
   selector: 'app-profile-settings',
   standalone: true,
-  imports: [IonicModule, FormsModule, NgIf],
+  imports: [
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonTitle,
+    IonToolbar,
+    FormsModule,
+    NgIf
+  ],
   templateUrl: './profile-settings.page.html',
   styleUrl: './profile-settings.page.scss'
 })

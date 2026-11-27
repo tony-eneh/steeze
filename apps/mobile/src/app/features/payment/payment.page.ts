@@ -1,6 +1,17 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { IonicModule } from '@ionic/angular';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonSpinner,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PaymentsService } from '../../core/services/payments.service';
 
@@ -9,7 +20,16 @@ type PaymentState = 'starting' | 'awaiting' | 'verifying' | 'success' | 'failed'
 @Component({
   selector: 'app-payment',
   standalone: true,
-  imports: [CommonModule, IonicModule],
+  imports: [CommonModule, IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonSpinner,
+    IonTitle,
+    IonToolbar],
   templateUrl: './payment.page.html',
   styleUrl: './payment.page.scss'
 })

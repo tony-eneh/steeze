@@ -240,6 +240,18 @@ cf r2 buckets objects upload steeze.apk --bucket-name steeze-downloads   --file 
 The Android web view's origin is `https://localhost`, which must stay in the
 API's `CORS_ORIGINS`.
 
+Import Ionic components from `@ionic/angular/standalone` only, never
+`IonicModule` from `@ionic/angular`. Under Angular's esbuild builder the lazy
+`IonicModule` build never bundles Ionic's web components, so every page stays
+invisible and the app opens to a blank screen (releases up to 1.0.2 shipped
+like this). `IonicModule` also re-exported `CommonModule`, so a page that uses
+`*ngIf`, `*ngFor` or a pipe must import it itself. `@capacitor/app` is what
+gives Ionic the Android back button; without it, back closes the app.
+
+Before uploading, install the release APK on an emulator or phone and sign in
+(a wrong password should show "Invalid credentials"): a web build that
+compiles can still render nothing on a device.
+
 Push notifications need the Firebase config files (`google-services.json`,
 `GoogleService-Info.plist`) added to the native projects, matched by the
 `FIREBASE_*` variables on the API, and then `pushEnabled: true` in

@@ -1,5 +1,25 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule, ToastController } from '@ionic/angular';
+import {
+  IonBadge,
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonTextarea,
+  IonThumbnail,
+  IonTitle,
+  IonToggle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,7 +30,29 @@ import { readApiError } from '../../core/services/api-error';
 @Component({
   selector: 'app-design-editor',
   standalone: true,
-  imports: [IonicModule, FormsModule, NgIf, NgFor],
+  imports: [
+    IonBadge,
+    IonButton,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonTextarea,
+    IonThumbnail,
+    IonTitle,
+    IonToggle,
+    IonToolbar,
+    FormsModule,
+    NgIf,
+    NgFor
+  ],
   templateUrl: './design-editor.page.html',
   styleUrl: './design-editor.page.scss'
 })

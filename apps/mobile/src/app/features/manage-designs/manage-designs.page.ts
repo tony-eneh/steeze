@@ -1,5 +1,24 @@
 import { Component, OnInit } from '@angular/core';
-import { AlertController, IonicModule, ToastController } from '@ionic/angular';
+import {
+  AlertController,
+  IonBadge,
+  IonButton,
+  IonButtons,
+  IonCard,
+  IonCardContent,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonItemOption,
+  IonItemOptions,
+  IonItemSliding,
+  IonLabel,
+  IonList,
+  IonThumbnail,
+  IonTitle,
+  IonToolbar,
+  ToastController
+} from '@ionic/angular/standalone';
 import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { DesignerService } from '../../core/services/designer.service';
@@ -11,7 +30,22 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
   selector: 'app-manage-designs',
   standalone: true,
   imports: [
-    IonicModule,
+    IonBadge,
+    IonButton,
+    IonButtons,
+    IonCard,
+    IonCardContent,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonItemOption,
+    IonItemOptions,
+    IonItemSliding,
+    IonLabel,
+    IonList,
+    IonThumbnail,
+    IonTitle,
+    IonToolbar,
     RouterModule,
     NgFor,
     NgIf,

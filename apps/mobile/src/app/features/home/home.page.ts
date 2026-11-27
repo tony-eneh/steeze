@@ -1,6 +1,20 @@
 import { Component, OnInit } from '@angular/core';
-import { IonicModule } from '@ionic/angular';
-import { NgFor, NgIf } from '@angular/common';
+import {
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonChip,
+  IonCol,
+  IonContent,
+  IonGrid,
+  IonHeader,
+  IonRow,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
+import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { DesignsService } from '../../core/services/designs.service';
 import { DesignSummary } from '../../core/models/design.models';
@@ -10,7 +24,20 @@ import { SectionHeaderComponent } from '../../shared/components/section-header/s
   selector: 'app-home',
   standalone: true,
   imports: [
-    IonicModule,
+    DecimalPipe,
+    IonCard,
+    IonCardContent,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonChip,
+    IonCol,
+    IonContent,
+    IonGrid,
+    IonHeader,
+    IonRow,
+    IonTitle,
+    IonToolbar,
     NgFor,
     NgIf,
     RouterModule,
