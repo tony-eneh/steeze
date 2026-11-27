@@ -1,26 +1,29 @@
 .stat-card {
   padding: 1.25rem;
-  border-radius: 20px;
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.9), rgba(248, 244, 240, 0.9));
-  box-shadow: 0 12px 30px rgba(15, 12, 10, 0.08);
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--stz-linen-200);
+  border-top: 3px solid var(--stz-marigold-500);
+  box-shadow: var(--stz-shadow-card);
 }
 
 .stat-title {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--stz-ink-500);
 }
 
 .stat-value {
+  font-family: 'Fraunces', Georgia, serif;
   font-size: 2rem;
   font-weight: 600;
   margin-top: 0.5rem;
-  color: var(--ink-strong);
+  color: var(--stz-indigo-900);
 }
 
 .stat-caption {
   margin-top: 0.25rem;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--stz-ink-500);
   font-size: 0.85rem;
 }
