@@ -1,0 +1,71 @@
+/*
+ * Steeze design tokens. Source of truth for colour, type and shape.
+ * The landing app maps these into Tailwind (apps/landing/tailwind.config.js);
+ * admin and mobile copy the subset they use into their global styles.
+ * See brand/BRAND.md for usage rules.
+ */
+:root {
+  /* Indigo: primary. Named for adire, the indigo-dyed Yoruba cloth. */
+  --stz-indigo-50: #f2f4fb;
+  --stz-indigo-100: #e6e9f6;
+  --stz-indigo-200: #c9cfea;
+  --stz-indigo-300: #a2acd9;
+  --stz-indigo-400: #6f7dc0;
+  --stz-indigo-500: #4152a6;
+  --stz-indigo-600: #2e3f87;
+  --stz-indigo-700: #22306b; /* brand primary */
+  --stz-indigo-800: #1b2654;
+  --stz-indigo-900: #141b3d;
+  --stz-indigo-950: #0e1430;
+
+  /* Marigold: accent. Fills, highlights and the mark's thread. Never body text on light. */
+  --stz-marigold-50: #fff8ec;
+  --stz-marigold-100: #fdf1dc;
+  --stz-marigold-200: #fbe0b3;
+  --stz-marigold-300: #f8cd85;
+  --stz-marigold-400: #f5bb5e;
+  --stz-marigold-500: #f2a93b; /* brand accent */
+  --stz-marigold-600: #d88b16;
+  --stz-marigold-700: #b06e0f;
+  --stz-marigold-800: #8a5612;
+  --stz-marigold-900: #6e4513;
+
+  /* Clay: secondary accent for small text accents (eyebrows) and alerts. */
+  --stz-clay-50: #fcf3f0;
+  --stz-clay-100: #f8e3dc;
+  --stz-clay-300: #e39c86;
+  --stz-clay-500: #c4573a;
+  --stz-clay-600: #a8432b;
+  --stz-clay-700: #8a3624;
+
+  /* Linen: warm neutrals for page backgrounds, surfaces and borders. */
+  --stz-linen-50: #fbf8f3; /* page background */
+  --stz-linen-100: #f5efe5;
+  --stz-linen-200: #eae1d2; /* borders */
+  --stz-linen-300: #d9ccb8;
+  --stz-linen-400: #bfae95;
+
+  /* Ink: text. */
+  --stz-ink-400: #8a8a99;
+  --stz-ink-500: #6b6b7b; /* minimum for muted text on linen-50 (4.9:1) */
+  --stz-ink-600: #52525f;
+  --stz-ink-700: #3b3b4a;
+  --stz-ink-900: #1a1a24;
+
+  /* Status */
+  --stz-success: #2f7d5b;
+  --stz-warning: #b06e0f;
+  --stz-danger: #b42318;
+
+  /* Type */
+  --stz-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --stz-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* Shape */
+  --stz-radius-sm: 8px;
+  --stz-radius-md: 14px;
+  --stz-radius-lg: 24px;
+  --stz-radius-pill: 999px;
+  --stz-shadow-card: 0 1px 2px rgba(20, 27, 61, 0.06), 0 8px 24px -12px rgba(20, 27, 61, 0.18);
+  --stz-shadow-float: 0 24px 48px -16px rgba(20, 27, 61, 0.35);
+}
