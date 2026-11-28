@@ -50,7 +50,10 @@ export const configValidationSchema = Joi.object({
   SMTP_PORT: Joi.number().optional(),
   SMTP_USER: Joi.string().optional(),
   SMTP_PASS: Joi.string().optional(),
-  EMAIL_FROM: Joi.string().default('noreply@steeze.com'),
+  EMAIL_FROM: Joi.string().default('Steeze <no-reply@mail.joypinness.com>'),
+  EMAIL_REPLY_TO: Joi.string().default('support@joypinness.com'),
+  // Sends through Resend's SMTP relay when SMTP_HOST is not set.
+  RESEND_API_KEY: Joi.string().optional(),
 
   // Firebase
   FIREBASE_PROJECT_ID: Joi.string().optional(),

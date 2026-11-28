@@ -12,9 +12,19 @@ export interface MailMessage {
 
 const SMTP_TIMEOUT_MS = 10_000;
 
+// mail.joypinness.com is the domain verified with Resend; the bare
+// joypinness.com belongs to the Lark mailboxes and is not.
+const DEFAULT_FROM = 'Steeze <no-reply@mail.joypinness.com>';
+// Nobody reads no-reply, so replies go to the shared Lark support inbox.
+const DEFAULT_REPLY_TO = 'support@joypinness.com';
+
+/** Resend's SMTP relay: the user is literally "resend", the password the API key. */
+const RESEND_SMTP = { host: 'smtp.resend.com', port: 465, user: 'resend' };
+
 /**
- * SMTP delivery. When SMTP is not configured (local dev, CI) messages are
- * logged instead of sent so nothing in the calling code has to branch.
+ * SMTP delivery: an explicit SMTP_HOST, or Resend's relay when only
+ * RESEND_API_KEY is set. When neither is configured (local dev, CI) messages
+ * are logged instead of sent so nothing in the calling code has to branch.
  */
 @Injectable()
 export class MailService implements OnModuleInit {
@@ -24,18 +34,24 @@ export class MailService implements OnModuleInit {
   constructor(private readonly config: ConfigService) {}
 
   onModuleInit() {
-    const host = this.config.get<string>('SMTP_HOST');
-    const user = this.config.get<string>('SMTP_USER');
-    const pass = this.config.get<string>('SMTP_PASS');
+    const resendKey = this.config.get<string>('RESEND_API_KEY');
+    const explicitHost = this.config.get<string>('SMTP_HOST');
+    const useResend = !explicitHost && Boolean(resendKey);
+
+    const host = useResend ? RESEND_SMTP.host : explicitHost;
+    const user = useResend ? RESEND_SMTP.user : this.config.get<string>('SMTP_USER');
+    const pass = useResend ? resendKey : this.config.get<string>('SMTP_PASS');
 
     if (!host || !user || !pass) {
       this.logger.warn(
-        'SMTP is not configured; outbound email will be logged instead of sent',
+        'Email is not configured (set RESEND_API_KEY); outbound email will be logged instead of sent',
       );
       return;
     }
 
-    const port = this.config.get<number>('SMTP_PORT') ?? 587;
+    const port = useResend
+      ? RESEND_SMTP.port
+      : (this.config.get<number>('SMTP_PORT') ?? 587);
 
     this.transporter = nodemailer.createTransport({
       host,
@@ -64,7 +80,8 @@ export class MailService implements OnModuleInit {
   }
 
   async send(message: MailMessage): Promise<boolean> {
-    const from = this.config.get<string>('EMAIL_FROM') ?? 'noreply@steeze.com';
+    const from = this.config.get<string>('EMAIL_FROM') || DEFAULT_FROM;
+    const replyTo = this.config.get<string>('EMAIL_REPLY_TO') || DEFAULT_REPLY_TO;
 
     if (!this.transporter) {
       // Outside production, surface any action link so local and CI flows that
@@ -84,6 +101,7 @@ export class MailService implements OnModuleInit {
     try {
       await this.transporter.sendMail({
         from,
+        replyTo,
         to: message.to,
         subject: message.subject,
         html: message.html,
