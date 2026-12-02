@@ -1,8 +1,30 @@
-# Steeze Monorepo
+<p align="center"><img src="brand/png/steeze-logo-1600.png" alt="Steeze" width="320"></p>
 
-Steeze is a marketplace platform connecting fashion designers with customers. This repo contains the NestJS API, Angular admin app, Ionic mobile app, and Angular landing page.
+# Steeze
 
-## Prerequisites
+Bespoke fashion without the gamble. Customers order made-to-measure clothing from verified designers, pay through escrow, and only release the money when the order arrives as agreed.
+
+**Live:** [steeze.joypinness.com](https://steeze.joypinness.com) · **Android:** APK from the landing page · **Admin:** [steeze-admin.joypinness.com](https://steeze-admin.joypinness.com)
+
+![Steeze](apps/landing/src/assets/og-cover.png)
+
+## What it does
+
+- **Designers:** verified profiles and portfolios, design listings, order management
+- **Customers:** saved body measurements, made-to-measure orders, ratings
+- **Payments:** Paystack, held in escrow until delivery is confirmed, with returns
+- **Operations:** an admin dashboard for designer verification, orders, payments and returns
+- **Notifications:** transactional email through Resend, plus in-app notifications
+
+## Stack
+
+pnpm + Turborepo monorepo · **API** NestJS, Prisma, Postgres · **Admin** Angular · **Mobile** Ionic (Angular, Capacitor) · **Landing** Angular SSR · **Hosting** Vercel, Cloudflare R2 for the APK. Deployment details are in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Local development
+
+This repo contains the NestJS API, Angular admin app, Ionic mobile app, and Angular landing page.
+
+### Prerequisites
 
 - Node.js 20+
 - pnpm 9+
