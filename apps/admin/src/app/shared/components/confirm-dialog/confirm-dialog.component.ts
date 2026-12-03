@@ -67,7 +67,6 @@ export interface ConfirmDialogResult {
   `,
   styles: [
     `
-      .confirm-dialog { min-width: min(420px, 80vw); }
       .confirm-message { margin-top: 0; white-space: pre-line; }
       .checkbox-hint { margin: 0 0 0 2.5rem; }
     `
@@ -103,6 +102,7 @@ export class ConfirmDialogService {
       .open<ConfirmDialogComponent, ConfirmDialogData, ConfirmDialogResult>(ConfirmDialogComponent, {
         data,
         autoFocus: data.noteLabel ? 'first-tabbable' : 'dialog',
+        width: '560px',
         maxWidth: '92vw'
       })
       .afterClosed();

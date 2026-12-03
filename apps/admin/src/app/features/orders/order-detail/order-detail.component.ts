@@ -196,7 +196,7 @@ function flattenMeasurements(snapshot: unknown): Fact[] {
     if (typeof value === 'object') {
       Object.entries(value as Record<string, unknown>).forEach(([key, inner]) => {
         if (!SKIPPED_KEYS.has(key)) {
-          visit(inner, [...path, key]);
+          visit(inner, TRANSPARENT_KEYS.has(key) ? path : [...path, key]);
         }
       });
       return;
@@ -209,6 +209,8 @@ function flattenMeasurements(snapshot: unknown): Fact[] {
 }
 
 const SKIPPED_KEYS = new Set(['id', '_id', 'userId', 'createdAt', 'updatedAt', '__v']);
+/** Wrapper objects whose name adds nothing to the label ("Measurements chest" becomes "Chest"). */
+const TRANSPARENT_KEYS = new Set(['measurements', 'data']);
 
 function labelFor(path: string[]): string {
   const text = path

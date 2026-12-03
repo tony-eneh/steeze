@@ -66,7 +66,7 @@ const WITHDRAWAL_ACTIONS: WithdrawalActionDef[] = [
     action: 'mark-paid',
     label: 'Mark paid',
     from: ['PENDING', 'PROCESSING'],
-    color: 'accent',
+    color: 'primary',
     title: 'Paid outside Paystack?',
     message: (w) =>
       `Record that ${formatNaira(w.amount)} reached ${w.accountName} another way, for example a manual bank transfer. Nothing is sent.`,
@@ -144,7 +144,7 @@ export class PayoutsComponent implements OnInit {
         title: definition.title,
         message: definition.message(withdrawal),
         confirmText: definition.label,
-        confirmColor: definition.color === 'accent' ? 'primary' : definition.color,
+        confirmColor: definition.color,
         noteLabel: definition.noteLabel
       })
       .subscribe((result) => {
