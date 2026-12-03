@@ -1,0 +1,40 @@
+name: Uptime
+
+# Checks the live API (including its database), website and admin every
+# 30 minutes. A failed run emails the person who last changed this
+# schedule, which is how an outage gets noticed. Free on a public repo.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check live services
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: API is up and can reach the database
+        run: |
+          body=$(curl -fsS --retry 3 --retry-delay 10 --max-time 20 \
+            https://steeze-api.joypinness.com/api/v1/health/ready)
+          echo "$body"
+          echo "$body" | grep -q '"database":{"status":"up"'
+
+      - name: Website responds
+        run: |
+          curl -fsS --retry 3 --retry-delay 10 --max-time 20 -o /dev/null \
+            https://steeze.joypinness.com/
+
+      - name: Admin responds
+        run: |
+          curl -fsS --retry 3 --retry-delay 10 --max-time 20 -o /dev/null \
+            https://steeze-admin.joypinness.com/
+
+      - name: Android download is available
+        run: |
+          curl -fsSI --retry 3 --retry-delay 10 --max-time 20 \
+            https://pub-cb940773e9c2482fa14ae30a0963b3d0.r2.dev/steeze.apk \
+            | grep -qi 'application/vnd.android.package-archive'
