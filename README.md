@@ -105,4 +105,6 @@ commit the outputs.
 
 - API base path: `/api/v1`
 - Prisma schema: `apps/api/prisma/schema.prisma`
-- Default seeded admin: `admin@steeze.com` / `Admin123!`
+- Local seed admin: `admin@steeze.com` / `Admin123!` (set `SEED_ADMIN_PASSWORD`
+  to change it). Local databases only: production creates its admin with
+  `prisma/seed-admin.js` and `ADMIN_PASSWORD`, and never uses this password.

@@ -300,7 +300,7 @@ All the Prisma models and business logic foundations are already in place for th
 - Creates WalletTransaction: COMMISSION_DEDUCTION (platform fee)
 
 **Auto-Confirmation (System):**
-- OrderTasksService runs hourly CRON job
+- OrderTasksService runs daily through Vercel Cron (and on demand by admins)
 - Finds orders delivered > 2 days ago
 - Auto-confirms and releases funds
 - Order status → AUTO_CONFIRMED
@@ -324,7 +324,8 @@ Complete financial audit trail with transaction types:
 #### 5. Auto-Confirmation CRON Job
 
 **OrderTasksService** (`apps/api/src/modules/orders/order-tasks.service.ts`)
-- Scheduled with `@Cron(CronExpression.EVERY_HOUR)`
+- Triggered daily by Vercel Cron (`GET /tasks/auto-confirm`) or by an admin
+  (`POST /tasks/auto-confirm`); nothing runs in-process
 - Queries orders with status DELIVERED
 - Checks if `deliveredAt + 2 days < now()`
 - Auto-confirms orders and releases funds
