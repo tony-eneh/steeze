@@ -4,12 +4,13 @@ import { SeoService } from '../../core/seo.service';
 import { SettingsService } from '../../core/settings.service';
 import { AppDownloadComponent } from '../../components/app-download.component';
 import { DownloadButtonComponent } from '../../components/download-button.component';
+import { FeaturedDesignersComponent } from '../../components/featured-designers.component';
 import { IconComponent } from '../../components/icon.component';
 
 @Component({
   standalone: true,
   selector: 'app-home-page',
-  imports: [RouterLink, AppDownloadComponent, DownloadButtonComponent, IconComponent],
+  imports: [RouterLink, AppDownloadComponent, DownloadButtonComponent, FeaturedDesignersComponent, IconComponent],
   templateUrl: './home.page.html'
 })
 export class HomePage {
