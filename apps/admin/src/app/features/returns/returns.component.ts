@@ -8,7 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { AdminApiService } from '../../core/services/admin-api.service';
-import { ReturnRequestSummary } from '../../core/models/api.types';
+import { ReturnRequestSummary, ReturnStatus } from '../../core/models/api.types';
 
 @Component({
   selector: 'app-returns',
@@ -42,7 +42,7 @@ export class ReturnsComponent implements OnInit {
   loadReturns(): void {
     this.isLoading = true;
     const status = this.statusControl.value || undefined;
-    this.adminApi.listReturns(status).subscribe({
+    this.adminApi.listReturns({ status: status as ReturnStatus | undefined }).subscribe({
       next: (response) => {
         this.returns = response.data;
         this.isLoading = false;
@@ -56,7 +56,7 @@ export class ReturnsComponent implements OnInit {
   updateStatus(request: ReturnRequestSummary, action: 'approve' | 'reject' | 'pickup-dispatched' | 'returned'): void {
     this.adminApi.updateReturnStatus(request.id, action).subscribe({
       next: (updated) => {
-        this.returns = this.returns.map((item) => (item.id === request.id ? { ...item, status: updated.status } : item));
+        this.returns = this.returns.map((item) => (item.id === request.id ? { ...item, status: updated.status as ReturnStatus } : item));
       }
     });
   }

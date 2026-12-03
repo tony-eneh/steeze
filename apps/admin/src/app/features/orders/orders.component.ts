@@ -7,7 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { AdminApiService } from '../../core/services/admin-api.service';
-import { OrderSummary } from '../../core/models/api.types';
+import { OrderStatus, OrderSummary } from '../../core/models/api.types';
 
 @Component({
   selector: 'app-orders',
@@ -40,7 +40,7 @@ export class OrdersComponent implements OnInit {
   loadOrders(): void {
     this.isLoading = true;
     const status = this.statusControl.value || undefined;
-    this.adminApi.listOrders(status).subscribe({
+    this.adminApi.listOrders({ status: status as OrderStatus | undefined }).subscribe({
       next: (response) => {
         this.orders = response.data;
         this.isLoading = false;

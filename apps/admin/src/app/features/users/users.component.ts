@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { AdminApiService } from '../../core/services/admin-api.service';
-import { UserSummary } from '../../core/models/api.types';
+import { UserRole, UserSummary } from '../../core/models/api.types';
 
 @Component({
   selector: 'app-users',
@@ -44,7 +44,7 @@ export class UsersComponent implements OnInit {
   loadUsers(): void {
     this.isLoading = true;
     const role = this.roleControl.value || undefined;
-    this.adminApi.listUsers(role).subscribe({
+    this.adminApi.listUsers({ role: role as UserRole | undefined }).subscribe({
       next: (response) => {
         this.users = response.data;
         this.isLoading = false;

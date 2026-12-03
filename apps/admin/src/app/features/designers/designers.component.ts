@@ -46,7 +46,7 @@ export class DesignersComponent implements OnInit {
     const value = this.filterControl.value;
     const verified = value === '' ? undefined : value === 'verified';
 
-    this.adminApi.listDesigners(verified).subscribe({
+    this.adminApi.listDesigners({ verified }).subscribe({
       next: (response) => {
         this.designers = response.data;
         this.isLoading = false;
