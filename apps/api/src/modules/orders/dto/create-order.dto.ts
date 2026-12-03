@@ -42,7 +42,11 @@ export class CreateOrderDto {
   @IsString()
   sizeLabel?: string;
 
-  @ApiProperty({ required: false })
+  /**
+   * Ignored: the delivery fee is the platform's flat `delivery_fee` setting.
+   * Still accepted so older app versions that send it are not rejected.
+   */
+  @ApiProperty({ required: false, deprecated: true })
   @IsOptional()
   @IsNumber()
   @Min(0)

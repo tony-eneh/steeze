@@ -65,6 +65,7 @@ export class DesignsController {
   @ApiQuery({ name: 'maxPrice', required: false })
   @ApiQuery({ name: 'search', required: false })
   @ApiQuery({ name: 'sortBy', required: false })
+  @ApiQuery({ name: 'designerId', required: false })
   @ApiResponse({ status: 200, description: 'Designs retrieved' })
   async findAll(@Query() query: ListDesignsDto) {
     const { page, limit, ...filters } = query;
@@ -94,6 +95,26 @@ export class DesignsController {
       success: true,
       ...result,
       message: 'Designs retrieved successfully',
+    };
+  }
+
+  @Get('mine/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DESIGNER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'One of the signed-in designer’s designs, published or not, with every option (for the editor)',
+  })
+  @ApiResponse({ status: 200, description: 'Design retrieved' })
+  async findMineOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return {
+      success: true,
+      data: await this.designsService.findMineOne(user.id, id),
+      message: 'Design retrieved successfully',
     };
   }
 

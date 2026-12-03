@@ -39,6 +39,12 @@ describe('Order lifecycle (e2e)', () => {
       update: { value: '2500' },
       create: { key: 'return_courier_fee', value: '2500' },
     });
+    // The server charges the flat delivery fee, whatever the client sends.
+    await prisma.platformSetting.upsert({
+      where: { key: 'delivery_fee' },
+      update: { value: '2500' },
+      create: { key: 'delivery_fee', value: '2500' },
+    });
 
     const customer = await api()
       .post('/api/v1/auth/register')
@@ -99,6 +105,16 @@ describe('Order lifecycle (e2e)', () => {
 
     adminToken = adminLogin.body.data.accessToken;
 
+    // Only verified designers can be ordered from.
+    const profile = await prisma.designerProfile.findUniqueOrThrow({
+      where: { userId: designerId },
+    });
+    await api()
+      .patch(`/api/v1/admin/designers/${profile.id}/verify`)
+      .set(auth(adminToken))
+      .send({ isVerified: true })
+      .expect(200);
+
     const address = await api()
       .post('/api/v1/users/me/addresses')
       .set(auth(customerToken))
@@ -142,6 +158,7 @@ describe('Order lifecycle (e2e)', () => {
     await prisma.walletTransaction.deleteMany({
       where: { userId: { in: userIds } },
     });
+    await prisma.withdrawal.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.rating.deleteMany({ where: { orderId: { in: orderIds } } });
     await prisma.returnRequest.deleteMany({
       where: { orderId: { in: orderIds } },
@@ -152,8 +169,8 @@ describe('Order lifecycle (e2e)', () => {
     await app.close();
   });
 
-  /** Creates a paid order and moves it as far as delivery. */
-  async function deliveredOrder(): Promise<string> {
+  /** Creates an order and records its payment as held in escrow. */
+  async function paidOrder(): Promise<string> {
     const created = await api()
       .post('/api/v1/orders')
       .set(auth(customerToken))
@@ -178,6 +195,13 @@ describe('Order lifecycle (e2e)', () => {
       where: { id: orderId },
       data: { status: 'PAID', paidAt: new Date() },
     });
+
+    return orderId;
+  }
+
+  /** Creates a paid order and moves it as far as delivery. */
+  async function deliveredOrder(): Promise<string> {
+    const orderId = await paidOrder();
 
     await api()
       .patch(`/api/v1/orders/${orderId}/accept`)
@@ -238,6 +262,22 @@ describe('Order lifecycle (e2e)', () => {
       expect(order?.deliveredAt).toBeInstanceOf(Date);
     });
 
+    it('filters order lists by status instead of rejecting the filter', async () => {
+      const customerList = await api()
+        .get('/api/v1/orders?status=DELIVERED')
+        .set(auth(customerToken))
+        .expect(200);
+      expect(customerList.body.data.map((o: { id: string }) => o.id)).toContain(
+        orderId,
+      );
+
+      const designerList = await api()
+        .get('/api/v1/designers/me/orders?status=PAID')
+        .set(auth(designerToken))
+        .expect(200);
+      expect(designerList.body.data).toEqual([]);
+    });
+
     it('will not let a stranger confirm the order', async () => {
       await api()
         .patch(`/api/v1/orders/${orderId}/confirm`)
@@ -274,6 +314,25 @@ describe('Order lifecycle (e2e)', () => {
       expect(Number(designerCredit?.amount)).toBe(42750);
     });
 
+    it('refuses a second confirmation', async () => {
+      await api()
+        .patch(`/api/v1/orders/${orderId}/confirm`)
+        .set(auth(customerToken))
+        .send({})
+        .expect(400);
+    });
+
+    it('reports earnings net of commission, counted once', async () => {
+      const earnings = await api()
+        .get('/api/v1/designers/me/earnings')
+        .set(auth(designerToken))
+        .expect(200);
+
+      expect(earnings.body.data.totalEarnings).toBe(42750);
+      expect(earnings.body.data.availableBalance).toBe(42750);
+      expect(earnings.body.data.totalCompletedOrders).toBe(1);
+    });
+
     it('unlocks ratings in both directions once confirmed', async () => {
       await api()
         .post(`/api/v1/ratings/orders/${orderId}/rate`)
@@ -296,6 +355,81 @@ describe('Order lifecycle (e2e)', () => {
         .post(`/api/v1/ratings/orders/${orderId}/rate`)
         .set(auth(customerToken))
         .send({ score: 1 })
+        .expect(400);
+    });
+  });
+
+  describe('rejection', () => {
+    it('leaves the refund in the admin queue when Paystack is unavailable', async () => {
+      const orderId = await paidOrder();
+
+      const rejected = await api()
+        .patch(`/api/v1/orders/${orderId}/reject`)
+        .set(auth(designerToken))
+        .send({ note: 'Fabric out of stock' })
+        .expect(200);
+      expect(rejected.body.data.refund).toEqual({ status: 'pending' });
+
+      const due = await api()
+        .get('/api/v1/admin/payments/refunds-due')
+        .set(auth(adminToken))
+        .expect(200);
+      expect(
+        due.body.data.data.map((p: { orderId: string }) => p.orderId),
+      ).toContain(orderId);
+    });
+  });
+
+  describe('payouts', () => {
+    beforeAll(async () => {
+      // Saving an account goes through Paystack, so set it directly.
+      await prisma.designerProfile.update({
+        where: { userId: designerId },
+        data: {
+          bankName: 'Test Bank',
+          bankCode: '000',
+          accountNumber: '0123456789',
+          accountName: 'BOLA DESIGNER',
+        },
+      });
+    });
+
+    it('refuses more than the available balance', async () => {
+      await api()
+        .post('/api/v1/payouts/withdrawals')
+        .set(auth(designerToken))
+        .send({ amount: 1_000_000 })
+        .expect(400);
+    });
+
+    it('records a withdrawal an admin paid by hand', async () => {
+      const requested = await api()
+        .post('/api/v1/payouts/withdrawals')
+        .set(auth(designerToken))
+        .send({ amount: 40000 })
+        .expect(201);
+
+      const balance = await api()
+        .get('/api/v1/payouts/balance')
+        .set(auth(designerToken))
+        .expect(200);
+      expect(balance.body.data.availableBalance).toBe(2750);
+
+      const paid = await api()
+        .patch(
+          `/api/v1/payouts/withdrawals/${requested.body.data.id}/mark-paid`,
+        )
+        .set(auth(adminToken))
+        .send({ notes: 'Sent by bank transfer' })
+        .expect(200);
+      expect(paid.body.data.status).toBe('PAID');
+
+      await api()
+        .patch(
+          `/api/v1/payouts/withdrawals/${requested.body.data.id}/mark-paid`,
+        )
+        .set(auth(adminToken))
+        .send({})
         .expect(400);
     });
   });
@@ -347,8 +481,32 @@ describe('Order lifecycle (e2e)', () => {
         .send({})
         .expect(200);
 
-      const order = await prisma.order.findUnique({ where: { id: orderId } });
+      const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: { payment: true },
+      });
       expect(order?.status).toBe('RETURNED');
+      // No Paystack in tests: the refund waits in the admin queue
+      expect(order?.payment?.status).toBe('HELD_IN_ESCROW');
+
+      const fee = await prisma.walletTransaction.findFirst({
+        where: {
+          userId: designerId,
+          type: 'RETURN_FEE_DEDUCTION',
+          payment: { orderId },
+        },
+      });
+      expect(Number(fee?.amount)).toBe(2500);
+    });
+
+    it('shows the customer their own return requests', async () => {
+      const list = await api()
+        .get('/api/v1/returns')
+        .set(auth(customerToken))
+        .expect(200);
+      expect(list.body.data.map((r: { id: string }) => r.id)).toContain(
+        returnId,
+      );
     });
 
     it('does not release escrow to the designer on a return', async () => {

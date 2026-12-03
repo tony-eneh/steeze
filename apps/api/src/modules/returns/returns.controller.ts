@@ -13,12 +13,11 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { ReturnsService } from './returns.service';
 import { CreateReturnRequestDto } from './dto/create-return-request.dto';
 import { UpdateReturnRequestDto } from './dto/update-return-request.dto';
-import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ListReturnsDto } from './dto/list-returns.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -58,19 +57,18 @@ export class ReturnsController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all return requests (admin only)' })
-  @ApiQuery({ name: 'page', required: false })
-  @ApiQuery({ name: 'limit', required: false })
-  @ApiQuery({ name: 'status', required: false })
+  @ApiOperation({
+    summary:
+      'List return requests: all for admins, own orders for customers and designers',
+  })
   @ApiResponse({ status: 200, description: 'Return requests retrieved' })
   async findAll(
-    @Query() paginationDto: PaginationDto,
-    @Query('status') status?: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListReturnsDto,
   ) {
-    const result = await this.returnsService.findAll(paginationDto, status);
+    const result = await this.returnsService.findAll(user, query, query.status);
     return {
       success: true,
       ...result,
@@ -79,13 +77,17 @@ export class ReturnsController {
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get return request details (admin only)' })
+  @ApiOperation({
+    summary: 'Get return request details (admin, or a party to the order)',
+  })
   @ApiResponse({ status: 200, description: 'Return request retrieved' })
-  async findOne(@Param('id') id: string) {
-    const returnRequest = await this.returnsService.findOne(id);
+  async findOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    const returnRequest = await this.returnsService.findOneFor(user, id);
     return {
       success: true,
       data: returnRequest,
@@ -100,15 +102,10 @@ export class ReturnsController {
   @ApiOperation({ summary: 'Approve return request (admin only)' })
   @ApiResponse({ status: 200, description: 'Return request approved' })
   async approve(
-    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateReturnRequestDto,
   ) {
-    const returnRequest = await this.returnsService.approve(
-      id,
-      user.id,
-      updateDto,
-    );
+    const returnRequest = await this.returnsService.approve(id, updateDto);
     return {
       success: true,
       data: returnRequest,
@@ -164,13 +161,39 @@ export class ReturnsController {
     };
   }
 
+  @Patch(':id/in-transit')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Mark the returned item collected and on its way to the designer (admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Return in transit' })
+  async markInTransit(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() updateDto: UpdateReturnRequestDto,
+  ) {
+    const returnRequest = await this.returnsService.markInTransit(
+      id,
+      user.id,
+      updateDto,
+    );
+    return {
+      success: true,
+      data: returnRequest,
+      message: 'Return marked in transit',
+    };
+  }
+
   @Patch(':id/returned')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Complete return - refund customer and deduct fee from designer (admin only)',
+      'Complete a return: refund the customer and charge the designer the courier fee unless waived (admin only)',
   })
   @ApiResponse({ status: 200, description: 'Return completed' })
   async markReturned(

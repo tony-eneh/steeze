@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { OrderStatus, PaymentStatus, TransactionType } from '@prisma/client';
+import { OrderStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
+import { releaseEscrow } from '../payments/escrow';
 
 export interface AutoConfirmRunResult {
   found: number;
@@ -14,9 +16,8 @@ export interface AutoConfirmRunResult {
  * Auto-confirms delivered orders whose confirmation window has passed.
  *
  * Nothing schedules this in-process: serverless hosts do not keep timers
- * alive, and running it hourly costs invocations for no benefit. It is
- * triggered by Vercel Cron once a week (GET /tasks/auto-confirm, see
- * apps/api/vercel.json) or manually by an admin (POST /tasks/auto-confirm).
+ * alive. It is triggered by Vercel Cron once a day (GET /tasks/auto-confirm,
+ * see apps/api/vercel.json) or manually by an admin (POST /tasks/auto-confirm).
  */
 @Injectable()
 export class OrderTasksService {
@@ -25,6 +26,7 @@ export class OrderTasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async autoConfirmDeliveredOrders(): Promise<AutoConfirmRunResult> {
@@ -37,23 +39,23 @@ export class OrderTasksService {
     };
 
     try {
-      // Get auto_confirm_days setting
-      const setting = await this.prisma.platformSetting.findUnique({
-        where: { key: 'auto_confirm_days' },
-      });
-      const autoConfirmDays = setting ? parseInt(setting.value) : 2;
+      const now = new Date();
+      const autoConfirmDays =
+        await this.settings.getNumber('auto_confirm_days');
+      const cutoffDate = new Date(
+        now.getTime() - autoConfirmDays * 24 * 60 * 60 * 1000,
+      );
 
-      // Calculate cutoff date
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - autoConfirmDays);
-
-      // Find orders that should be auto-confirmed
+      // Each order's deadline was fixed when it was delivered, so changing
+      // the setting later does not move it. Orders from before deadlines
+      // were stored fall back to the current window.
       const ordersToConfirm = await this.prisma.order.findMany({
         where: {
           status: OrderStatus.DELIVERED,
-          deliveredAt: {
-            lte: cutoffDate,
-          },
+          OR: [
+            { autoConfirmDeadline: { lte: now } },
+            { autoConfirmDeadline: null, deliveredAt: { lte: cutoffDate } },
+          ],
         },
       });
 
@@ -123,12 +125,7 @@ export class OrderTasksService {
       const order = await tx.order.findUnique({
         where: { id: orderId },
         include: {
-          designer: {
-            include: {
-              user: true,
-            },
-          },
-          payment: true,
+          designer: { select: { userId: true } },
         },
       });
 
@@ -170,50 +167,7 @@ export class OrderTasksService {
         },
       });
 
-      let releasedAmount: number | null = null;
-
-      // Release funds to designer
-      if (
-        order.payment &&
-        order.payment.status === PaymentStatus.HELD_IN_ESCROW
-      ) {
-        const designerEarnings =
-          Number(order.totalPrice) - Number(order.platformCommission);
-        releasedAmount = designerEarnings;
-
-        // Update payment status
-        await tx.payment.update({
-          where: { id: order.payment.id },
-          data: {
-            status: PaymentStatus.RELEASED,
-            releasedAt: new Date(),
-          },
-        });
-
-        // Create ESCROW_RELEASE transaction for designer
-        await tx.walletTransaction.create({
-          data: {
-            userId: order.designer.userId,
-            paymentId: order.payment.id,
-            type: TransactionType.ESCROW_RELEASE,
-            amount: designerEarnings,
-            currency: order.currency,
-            description: `Earnings released for order ${order.orderNumber}`,
-          },
-        });
-
-        // Create COMMISSION_DEDUCTION transaction (for record keeping)
-        await tx.walletTransaction.create({
-          data: {
-            userId: order.designer.userId,
-            paymentId: order.payment.id,
-            type: TransactionType.COMMISSION_DEDUCTION,
-            amount: order.platformCommission,
-            currency: order.currency,
-            description: `Platform commission for order ${order.orderNumber}`,
-          },
-        });
-      }
+      const releasedAmount = await releaseEscrow(tx, orderId);
 
       return {
         orderId: updatedOrder.id,

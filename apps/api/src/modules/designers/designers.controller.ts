@@ -17,6 +17,8 @@ import {
 import { DesignersService } from './designers.service';
 import { UpdateDesignerProfileDto } from './dto/update-designer-profile.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ListDesignersDto } from './dto/list-designers.dto';
+import { ListOrdersDto } from '../orders/dto/list-orders.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -31,19 +33,30 @@ export class DesignersController {
 
   @Get()
   @ApiOperation({ summary: 'List all designers (public)' })
-  @ApiQuery({ name: 'page', required: false })
-  @ApiQuery({ name: 'limit', required: false })
-  @ApiQuery({ name: 'search', required: false })
   @ApiResponse({ status: 200, description: 'Designers retrieved' })
-  async findAll(
-    @Query() paginationDto: PaginationDto,
-    @Query('search') search?: string,
-  ) {
-    const result = await this.designersService.findAll(paginationDto, search);
+  async findAll(@Query() query: ListDesignersDto) {
+    const result = await this.designersService.findAll(query, query.search);
     return {
       success: true,
       ...result,
       message: 'Designers retrieved successfully',
+    };
+  }
+
+  // Declared before :slug so "me" is not read as a slug.
+  @Get('me')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DESIGNER)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Own designer profile, with verification status (designer only)',
+  })
+  @ApiResponse({ status: 200, description: 'Designer profile retrieved' })
+  async getMyProfile(@CurrentUser() user: AuthenticatedUser) {
+    return {
+      success: true,
+      data: await this.designersService.getMyProfile(user.id),
+      message: 'Designer profile retrieved successfully',
     };
   }
 
@@ -105,19 +118,15 @@ export class DesignersController {
   @Roles(UserRole.DESIGNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List orders received (designer only)' })
-  @ApiQuery({ name: 'page', required: false })
-  @ApiQuery({ name: 'limit', required: false })
-  @ApiQuery({ name: 'status', required: false })
   @ApiResponse({ status: 200, description: 'Orders retrieved' })
   async getMyOrders(
     @CurrentUser() user: AuthenticatedUser,
-    @Query() paginationDto: PaginationDto,
-    @Query('status') status?: string,
+    @Query() query: ListOrdersDto,
   ) {
     const result = await this.designersService.getMyOrders(
       user.id,
-      paginationDto,
-      status,
+      query,
+      query.status,
     );
     return {
       success: true,

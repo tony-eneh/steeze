@@ -3,9 +3,14 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateDesignerProfileDto } from './dto/update-designer-profile.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { designerBalance } from '../payments/escrow';
+
+/** Public pages only show designers an admin has verified and who are active. */
+const PUBLICLY_VISIBLE = { isVerified: true, user: { isActive: true } };
 
 @Injectable()
 export class DesignersService {
@@ -15,12 +20,7 @@ export class DesignersService {
     const { page = 1, limit = 20 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const where: any = {
-      isVerified: true,
-      user: {
-        isActive: true,
-      },
-    };
+    const where: Prisma.DesignerProfileWhereInput = { ...PUBLICLY_VISIBLE };
 
     if (search) {
       where.OR = [
@@ -66,8 +66,8 @@ export class DesignersService {
   }
 
   async findBySlug(slug: string) {
-    const designer = await this.prisma.designerProfile.findUnique({
-      where: { slug },
+    const designer = await this.prisma.designerProfile.findFirst({
+      where: { slug, ...PUBLICLY_VISIBLE },
       include: {
         user: {
           select: {
@@ -97,8 +97,8 @@ export class DesignersService {
     const { page = 1, limit = 20 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const designer = await this.prisma.designerProfile.findUnique({
-      where: { slug },
+    const designer = await this.prisma.designerProfile.findFirst({
+      where: { slug, ...PUBLICLY_VISIBLE },
     });
 
     if (!designer) {
@@ -116,7 +116,7 @@ export class DesignersService {
         take: limit,
         include: {
           images: {
-            where: { isPrimary: true },
+            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
             take: 1,
           },
           _count: {
@@ -146,6 +146,42 @@ export class DesignersService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  /**
+   * The signed-in designer's own profile, including whether an admin has
+   * verified it (and why not, if they declined). Bank details live under
+   * /payouts/account.
+   */
+  async getMyProfile(userId: string) {
+    const designer = await this.prisma.designerProfile.findUnique({
+      where: { userId },
+      omit: {
+        bankCode: true,
+        bankName: true,
+        accountName: true,
+        paystackRecipientCode: true,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+        _count: { select: { designs: true } },
+      },
+    });
+
+    if (!designer) {
+      throw new BadRequestException('Designer profile not found');
+    }
+
+    const { accountNumber, ...profile } = designer;
+    return { ...profile, hasPayoutAccount: !!accountNumber };
   }
 
   async updateMyProfile(userId: string, updateDto: UpdateDesignerProfileDto) {
@@ -243,7 +279,7 @@ export class DesignersService {
               id: true,
               title: true,
               images: {
-                where: { isPrimary: true },
+                orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
                 take: 1,
               },
             },
@@ -276,37 +312,11 @@ export class DesignersService {
       throw new BadRequestException('Designer profile not found');
     }
 
-    // Calculate total earnings from wallet transactions
-    const transactions = await this.prisma.walletTransaction.groupBy({
-      by: ['type'],
-      where: {
-        userId,
-        type: {
-          in: [
-            'ESCROW_RELEASE',
-            'COMMISSION_DEDUCTION',
-            'RETURN_FEE_DEDUCTION',
-          ],
-        },
-      },
-      _sum: {
-        amount: true,
-      },
-    });
-
-    let totalEarnings = 0;
-    let totalCommission = 0;
-    let totalReturnFees = 0;
-
-    transactions.forEach((t) => {
-      if (t.type === 'ESCROW_RELEASE') {
-        totalEarnings += Number(t._sum.amount || 0);
-      } else if (t.type === 'COMMISSION_DEDUCTION') {
-        totalCommission += Number(t._sum.amount || 0);
-      } else if (t.type === 'RETURN_FEE_DEDUCTION') {
-        totalReturnFees += Number(t._sum.amount || 0);
-      }
-    });
+    const balance = await designerBalance(
+      this.prisma,
+      userId,
+      user.designerProfile.id,
+    );
 
     // Get pending earnings (orders that are delivered but not confirmed)
     const pendingOrders = await this.prisma.order.findMany({
@@ -336,15 +346,26 @@ export class DesignersService {
       0,
     );
 
+    const [inProgressOrders, awaitingResponse] = await Promise.all([
+      this.prisma.order.count({
+        where: {
+          designerId: user.designerProfile.id,
+          status: { in: ['ACCEPTED', 'IN_PROGRESS', 'READY_FOR_PICKUP'] },
+        },
+      }),
+      this.prisma.order.count({
+        where: { designerId: user.designerProfile.id, status: 'PAID' },
+      }),
+    ]);
+
     return {
-      totalEarnings,
-      totalCommission,
-      totalReturnFees,
-      netEarnings: totalEarnings - totalCommission - totalReturnFees,
+      ...balance,
+      // Escrow not yet released: paid orders still in production or delivery
       pendingEarnings,
-      availableBalance: totalEarnings - totalCommission - totalReturnFees,
       totalCompletedOrders: user.designerProfile.totalCompletedOrders,
       averageRating: user.designerProfile.averageRating,
+      awaitingResponse,
+      inProgressOrders,
     };
   }
 

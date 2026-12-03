@@ -1,4 +1,11 @@
-import { IsIn, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
@@ -37,6 +44,11 @@ export class ListDesignsDto extends PaginationDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({ description: 'Only this designer profile’s designs' })
+  @IsOptional()
+  @IsUUID()
+  designerId?: string;
 
   @ApiPropertyOptional({
     enum: ['newest', 'price', 'price_desc', 'rating'],

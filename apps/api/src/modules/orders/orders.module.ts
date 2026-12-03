@@ -6,9 +6,15 @@ import { OrderTasksController } from './order-tasks.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { MeasurementsModule } from '../measurements/measurements.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PaymentsModule } from '../payments/payments.module';
 
 @Module({
-  imports: [PrismaModule, MeasurementsModule, NotificationsModule],
+  imports: [
+    PrismaModule,
+    MeasurementsModule,
+    NotificationsModule,
+    PaymentsModule,
+  ],
   controllers: [OrdersController, OrderTasksController],
   providers: [OrdersService, OrderTasksService],
   exports: [OrdersService],

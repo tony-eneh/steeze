@@ -12,10 +12,18 @@ import { CreateAddOnDto } from './dto/create-addon.dto';
 import { CreateSizePricingDto } from './dto/create-size-pricing.dto';
 import { AddDesignImageDto } from './dto/add-design-image.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { Prisma } from '@prisma/client';
+import { MediaService } from '../media/media.service';
+
+/** Public listings only include work by verified, active designers. */
+const VISIBLE_DESIGNER = { isVerified: true, user: { isActive: true } };
 
 @Injectable()
 export class DesignsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaService,
+  ) {}
 
   async create(userId: string, createDesignDto: CreateDesignDto) {
     // Get designer profile
@@ -59,27 +67,27 @@ export class DesignsService {
     const { page = 1, limit = 20 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.DesignWhereInput = {
       isPublished: true,
       isActive: true,
+      designer: VISIBLE_DESIGNER,
     };
 
+    // Categories and genders are free text typed by designers, so match
+    // them without regard to case.
     if (filters?.category) {
-      where.category = filters.category;
+      where.category = { equals: filters.category, mode: 'insensitive' };
     }
 
     if (filters?.gender) {
-      where.gender = filters.gender;
+      where.gender = { equals: filters.gender, mode: 'insensitive' };
     }
 
     if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
-      where.basePrice = {};
-      if (filters.minPrice !== undefined) {
-        where.basePrice.gte = filters.minPrice;
-      }
-      if (filters.maxPrice !== undefined) {
-        where.basePrice.lte = filters.maxPrice;
-      }
+      where.basePrice = {
+        ...(filters.minPrice !== undefined && { gte: filters.minPrice }),
+        ...(filters.maxPrice !== undefined && { lte: filters.maxPrice }),
+      };
     }
 
     if (filters?.designerId) {
@@ -93,14 +101,18 @@ export class DesignsService {
       ];
     }
 
-    // Determine sort order
-    let orderBy: any = { createdAt: 'desc' };
+    let orderBy: Prisma.DesignOrderByWithRelationInput[] = [
+      { createdAt: 'desc' },
+    ];
     if (filters?.sortBy === 'price') {
-      orderBy = { basePrice: 'asc' };
+      orderBy = [{ basePrice: 'asc' }];
     } else if (filters?.sortBy === 'price_desc') {
-      orderBy = { basePrice: 'desc' };
-    } else if (filters?.sortBy === 'newest') {
-      orderBy = { createdAt: 'desc' };
+      orderBy = [{ basePrice: 'desc' }];
+    } else if (filters?.sortBy === 'rating') {
+      orderBy = [
+        { designer: { averageRating: 'desc' } },
+        { createdAt: 'desc' },
+      ];
     }
 
     const [designs, total] = await Promise.all([
@@ -119,7 +131,7 @@ export class DesignsService {
             },
           },
           images: {
-            where: { isPrimary: true },
+            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
             take: 1,
           },
           _count: {
@@ -190,9 +202,29 @@ export class DesignsService {
     };
   }
 
+  /**
+   * One of the signed-in designer's own designs, published or not, with
+   * every fabric option and add-on including ones turned off. This is what
+   * the design editor loads.
+   */
+  async findMineOne(userId: string, designId: string) {
+    await this.checkOwnership(userId, designId);
+
+    return this.prisma.design.findUniqueOrThrow({
+      where: { id: designId },
+      include: {
+        images: { orderBy: { sortOrder: 'asc' } },
+        fabricOptions: { orderBy: { createdAt: 'asc' } },
+        addOns: { orderBy: { createdAt: 'asc' } },
+        sizePricings: { orderBy: { createdAt: 'asc' } },
+        _count: { select: { orders: true } },
+      },
+    });
+  }
+
   async findOne(id: string) {
-    const design = await this.prisma.design.findUnique({
-      where: { id },
+    const design = await this.prisma.design.findFirst({
+      where: { id, designer: VISIBLE_DESIGNER },
       include: {
         designer: {
           select: {
@@ -225,8 +257,8 @@ export class DesignsService {
       throw new NotFoundException('Design not found');
     }
 
+    // Designers open their unpublished work through GET /designs/mine/:id
     if (!design.isPublished || !design.isActive) {
-      // Only allow designer to view unpublished designs
       throw new NotFoundException('Design not found');
     }
 
@@ -317,6 +349,23 @@ export class DesignsService {
       throw new NotFoundException('Fabric option not found');
     }
 
+    // Past orders point at the fabric they were made in, so one that has
+    // been ordered is retired rather than deleted.
+    const ordered = await this.prisma.orderFabricSelection.count({
+      where: { fabricOptionId: fabricId },
+    });
+    if (ordered > 0) {
+      await this.prisma.fabricOption.update({
+        where: { id: fabricId },
+        data: { isAvailable: false },
+      });
+      return {
+        success: true,
+        message:
+          'Fabric option has been ordered before, so it was turned off instead of deleted',
+      };
+    }
+
     await this.prisma.fabricOption.delete({
       where: { id: fabricId },
     });
@@ -373,6 +422,21 @@ export class DesignsService {
 
     if (!addOn) {
       throw new NotFoundException('Add-on not found');
+    }
+
+    const ordered = await this.prisma.orderAddOnSelection.count({
+      where: { addOnId },
+    });
+    if (ordered > 0) {
+      await this.prisma.designAddOn.update({
+        where: { id: addOnId },
+        data: { isAvailable: false },
+      });
+      return {
+        success: true,
+        message:
+          'Add-on has been ordered before, so it was turned off instead of deleted',
+      };
     }
 
     await this.prisma.designAddOn.delete({
@@ -500,6 +564,9 @@ export class DesignsService {
     const image = await this.findImageOrThrow(designId, imageId);
 
     await this.prisma.designImage.delete({ where: { id: imageId } });
+    // Best effort: a file left behind in storage costs little, but an error
+    // here must not undo the removal the designer asked for.
+    await this.media.deleteByUrl(image.url);
 
     // Promote the next image so a design is never left without a thumbnail.
     if (image.isPrimary) {

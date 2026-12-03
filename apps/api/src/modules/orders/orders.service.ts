@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
@@ -7,42 +8,87 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
-import { PaginationDto } from '../../common/dto/pagination.dto';
-import { OrderStatus, PaymentStatus, TransactionType } from '@prisma/client';
-import { ConfigService } from '@nestjs/config';
+import { ListOrdersDto } from './dto/list-orders.dto';
+import { OrderStatus, Prisma, UserRole } from '@prisma/client';
 import { OpenTailorService } from '../measurements/open-tailor.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
+import { RefundsService, RefundOutcome } from '../payments/refunds.service';
+import { releaseEscrow } from '../payments/escrow';
+import type { AuthenticatedUser } from '../../common/types/authenticated-user';
+
+/** Who is acting on an order. Admins may act for either party. */
+type Actor = Pick<AuthenticatedUser, 'id' | 'role'>;
+
+const ORDER_LIST_INCLUDE = {
+  customer: {
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      avatarUrl: true,
+    },
+  },
+  designer: {
+    select: {
+      id: true,
+      businessName: true,
+      slug: true,
+    },
+  },
+  design: {
+    select: {
+      id: true,
+      title: true,
+      images: {
+        orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+        take: 1,
+      },
+    },
+  },
+  deliveryAddress: true,
+  payment: { select: { status: true } },
+} satisfies Prisma.OrderInclude;
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
     private readonly openTailorService: OpenTailorService,
     private readonly notificationsService: NotificationsService,
+    private readonly settings: SettingsService,
+    private readonly refunds: RefundsService,
   ) {}
 
   async create(userId: string, createOrderDto: CreateOrderDto) {
-    // Validate design exists and is published
     const design = await this.prisma.design.findUnique({
       where: { id: createOrderDto.designId },
       include: {
-        designer: true,
+        designer: { include: { user: { select: { isActive: true } } } },
         fabricOptions: true,
         addOns: true,
         sizePricings: true,
       },
     });
 
-    if (!design || !design.isPublished || !design.isActive) {
+    if (
+      !design ||
+      !design.isPublished ||
+      !design.isActive ||
+      !design.designer.isVerified ||
+      !design.designer.user.isActive
+    ) {
       throw new NotFoundException('Design not found or not available');
     }
 
-    // Validate delivery address belongs to user
     const address = await this.prisma.address.findFirst({
       where: {
         id: createOrderDto.deliveryAddressId,
         userId,
+        deletedAt: null,
       },
     });
 
@@ -50,7 +96,6 @@ export class OrdersService {
       throw new BadRequestException('Invalid delivery address');
     }
 
-    // Validate fabric option if provided
     let fabricPriceAdjustment = 0;
     if (createOrderDto.fabricOptionId) {
       const fabric = design.fabricOptions.find(
@@ -62,83 +107,87 @@ export class OrdersService {
       fabricPriceAdjustment = Number(fabric.priceAdjustment);
     }
 
-    // Validate add-ons if provided
     let addOnsTotal = 0;
     const validAddOnIds: string[] = [];
-    if (createOrderDto.addOnIds && createOrderDto.addOnIds.length > 0) {
-      for (const addOnSelection of createOrderDto.addOnIds) {
-        const addOn = design.addOns.find(
-          (a) => a.id === addOnSelection.addOnId,
-        );
-        if (!addOn || !addOn.isAvailable) {
-          throw new BadRequestException(
-            `Invalid add-on: ${addOnSelection.addOnId}`,
-          );
-        }
-        addOnsTotal += Number(addOn.price);
-        validAddOnIds.push(addOn.id);
+    for (const addOnSelection of createOrderDto.addOnIds ?? []) {
+      if (validAddOnIds.includes(addOnSelection.addOnId)) {
+        throw new BadRequestException('Each add-on can only be chosen once');
       }
+      const addOn = design.addOns.find((a) => a.id === addOnSelection.addOnId);
+      if (!addOn || !addOn.isAvailable) {
+        throw new BadRequestException(
+          `Invalid add-on: ${addOnSelection.addOnId}`,
+        );
+      }
+      addOnsTotal += Number(addOn.price);
+      validAddOnIds.push(addOn.id);
     }
 
-    // Get size pricing adjustment if size is specified
+    // When the designer prices by size, the customer has to pick one of
+    // those sizes; otherwise the size is free text with no price effect.
     let sizePriceAdjustment = 0;
-    if (createOrderDto.sizeLabel) {
+    if (design.sizePricings.length > 0) {
       const sizePricing = design.sizePricings.find(
         (s) => s.sizeLabel === createOrderDto.sizeLabel,
       );
-      if (sizePricing) {
-        sizePriceAdjustment = Number(sizePricing.priceAdjustment);
+      if (!sizePricing) {
+        throw new BadRequestException(
+          `Choose a size: ${design.sizePricings.map((s) => s.sizeLabel).join(', ')}`,
+        );
       }
+      sizePriceAdjustment = Number(sizePricing.priceAdjustment);
     }
 
-    // Calculate total price
+    // The delivery fee is the platform's flat fee, never the client's figure.
+    const [deliveryFee, commissionPercentage] = await Promise.all([
+      this.settings.getNumber('delivery_fee'),
+      this.settings.getNumber('commission_percentage'),
+    ]);
+
     const basePrice = Number(design.basePrice);
-    const deliveryFee = createOrderDto.deliveryFee || 0;
     const totalPrice =
       basePrice +
       fabricPriceAdjustment +
       sizePriceAdjustment +
       addOnsTotal +
       deliveryFee;
+    const platformCommission =
+      Math.round(totalPrice * commissionPercentage) / 100;
 
-    // Get platform commission percentage from settings
-    const commissionSetting = await this.prisma.platformSetting.findUnique({
-      where: { key: 'commission_percentage' },
-    });
-    const commissionPercentage = commissionSetting
-      ? parseFloat(commissionSetting.value)
-      : 10;
-    const platformCommission = (totalPrice * commissionPercentage) / 100;
-
-    // Fetch user's measurements from Open Tailor if linked
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
-    let measurementSnapshot: any = null;
+    let measurementSnapshot: Prisma.InputJsonValue | undefined;
     if (user?.openTailorEmail) {
       try {
         measurementSnapshot =
-          await this.openTailorService.getMeasurementsByEmail(
+          (await this.openTailorService.getMeasurementsByEmail(
             user.openTailorEmail,
-          );
+          )) as Prisma.InputJsonValue;
       } catch {
-        // If measurements not found, just store the email
+        // Keep the email so the designer knows whose measurements to look up
         measurementSnapshot = { email: user.openTailorEmail };
       }
     }
 
-    // Generate order number
-    const orderNumber = this.generateOrderNumber();
-
-    // Create order in transaction
     const order = await this.prisma.$transaction(async (tx) => {
       const newOrder = await tx.order.create({
         data: {
-          orderNumber,
+          orderNumber: this.generateOrderNumber(),
           customerId: userId,
           designerId: design.designerId,
           designId: design.id,
           deliveryAddressId: address.id,
+          deliveryAddressSnapshot: {
+            label: address.label,
+            street: address.street,
+            city: address.city,
+            state: address.state,
+            country: address.country,
+            postalCode: address.postalCode,
+            latitude: address.latitude,
+            longitude: address.longitude,
+          },
           status: OrderStatus.PENDING_PAYMENT,
           basePrice,
           fabricPriceAdjustment,
@@ -154,7 +203,6 @@ export class OrdersService {
         },
       });
 
-      // Create fabric selection if provided
       if (createOrderDto.fabricOptionId) {
         await tx.orderFabricSelection.create({
           data: {
@@ -164,22 +212,16 @@ export class OrdersService {
         });
       }
 
-      // Create add-on selections
       if (validAddOnIds.length > 0) {
-        const addOnSelections = validAddOnIds.map((addOnId) => {
-          const addOn = design.addOns.find((a) => a.id === addOnId);
-          return {
+        await tx.orderAddOnSelection.createMany({
+          data: validAddOnIds.map((addOnId) => ({
             orderId: newOrder.id,
             addOnId,
-            price: addOn!.price,
-          };
-        });
-        await tx.orderAddOnSelection.createMany({
-          data: addOnSelections,
+            price: design.addOns.find((a) => a.id === addOnId)!.price,
+          })),
         });
       }
 
-      // Create status history
       await tx.orderStatusHistory.create({
         data: {
           orderId: newOrder.id,
@@ -192,37 +234,33 @@ export class OrdersService {
       return newOrder;
     });
 
-    // Return full order with relations
     return this.findOne(order.id, userId);
   }
 
-  async findAll(
-    userId: string,
-    userRole: string,
-    paginationDto: PaginationDto,
-    status?: string,
-  ) {
-    const { page = 1, limit = 20 } = paginationDto;
+  async findAll(userId: string, userRole: string, query: ListOrdersDto) {
+    const { page = 1, limit = 20, status, search } = query;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: Prisma.OrderWhereInput = {};
 
-    if (userRole === 'CUSTOMER') {
+    if (userRole === UserRole.CUSTOMER) {
       where.customerId = userId;
-    } else if (userRole === 'DESIGNER') {
-      // Get designer profile
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        include: { designerProfile: true },
+    } else if (userRole === UserRole.DESIGNER) {
+      const designer = await this.prisma.designerProfile.findUnique({
+        where: { userId },
       });
-      if (!user?.designerProfile) {
+      if (!designer) {
         throw new BadRequestException('Designer profile not found');
       }
-      where.designerId = user.designerProfile.id;
+      where.designerId = designer.id;
     }
 
     if (status) {
       where.status = status;
+    }
+
+    if (search) {
+      where.orderNumber = { contains: search.trim(), mode: 'insensitive' };
     }
 
     const [orders, total] = await Promise.all([
@@ -230,35 +268,7 @@ export class OrdersService {
         where,
         skip,
         take: limit,
-        include: {
-          customer: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              phone: true,
-              avatarUrl: true,
-            },
-          },
-          designer: {
-            select: {
-              id: true,
-              businessName: true,
-              slug: true,
-            },
-          },
-          design: {
-            select: {
-              id: true,
-              title: true,
-              images: {
-                where: { isPrimary: true },
-                take: 1,
-              },
-            },
-          },
-          deliveryAddress: true,
-        },
+        include: ORDER_LIST_INCLUDE,
         orderBy: { createdAt: 'desc' },
       }),
       this.prisma.order.count({ where }),
@@ -292,6 +302,7 @@ export class OrdersService {
         designer: {
           select: {
             id: true,
+            userId: true,
             businessName: true,
             slug: true,
             shopAddress: true,
@@ -310,7 +321,7 @@ export class OrdersService {
             title: true,
             description: true,
             category: true,
-            images: true,
+            images: { orderBy: { sortOrder: 'asc' } },
           },
         },
         deliveryAddress: true,
@@ -325,6 +336,8 @@ export class OrdersService {
           },
         },
         payment: true,
+        returnRequest: true,
+        ratings: { select: { raterId: true, score: true, comment: true } },
         statusHistory: {
           orderBy: { createdAt: 'desc' },
         },
@@ -335,306 +348,193 @@ export class OrdersService {
       throw new NotFoundException('Order not found');
     }
 
-    // Check authorization if userId is provided
     if (userId) {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
-        include: { designerProfile: true },
+        select: { role: true },
       });
 
       const isCustomer = order.customerId === userId;
-      const isDesigner =
-        user?.designerProfile && order.designerId === user.designerProfile.id;
+      const isDesigner = order.designer.userId === userId;
 
-      if (!isCustomer && !isDesigner && user?.role !== 'ADMIN') {
+      if (!isCustomer && !isDesigner && user?.role !== UserRole.ADMIN) {
         throw new ForbiddenException('Not authorized to view this order');
       }
     }
 
-    return order;
+    // Show the address the order was placed with, even if the customer has
+    // edited or archived it since.
+    const snapshot = order.deliveryAddressSnapshot as Record<
+      string,
+      unknown
+    > | null;
+    return {
+      ...order,
+      deliveryAddress: snapshot
+        ? { ...order.deliveryAddress, ...snapshot }
+        : order.deliveryAddress,
+    };
   }
 
-  // Designer accepts order
-  async acceptOrder(
-    userId: string,
-    orderId: string,
-    updateDto: UpdateOrderStatusDto,
-  ) {
-    const order = await this.checkDesignerOwnership(userId, orderId);
-
-    if (order.status !== OrderStatus.PAID) {
-      throw new BadRequestException(
-        'Order can only be accepted when status is PAID',
-      );
-    }
-
-    return this.updateOrderStatus(
+  async acceptOrder(actor: Actor, orderId: string, dto: UpdateOrderStatusDto) {
+    const order = await this.checkDesignerAccess(actor, orderId);
+    return this.transition(
       order.id,
+      [OrderStatus.PAID],
       OrderStatus.ACCEPTED,
-      userId,
-      updateDto.note || 'Designer accepted the order',
+      actor.id,
+      dto.note || 'Designer accepted the order',
+      { acceptedAt: new Date() },
+      'Order can only be accepted when status is PAID',
     );
   }
 
-  // Designer rejects order
-  async rejectOrder(
-    userId: string,
-    orderId: string,
-    updateDto: UpdateOrderStatusDto,
-  ) {
-    const order = await this.checkDesignerOwnership(userId, orderId);
-
-    if (order.status !== OrderStatus.PAID) {
-      throw new BadRequestException(
-        'Order can only be rejected when status is PAID',
-      );
-    }
-
-    return this.updateOrderStatus(
+  /** The designer declines a paid order; the customer is refunded in full. */
+  async rejectOrder(actor: Actor, orderId: string, dto: UpdateOrderStatusDto) {
+    const order = await this.checkDesignerAccess(actor, orderId);
+    const updated = await this.transition(
       order.id,
+      [OrderStatus.PAID],
       OrderStatus.REJECTED,
-      userId,
-      updateDto.note || 'Designer rejected the order',
+      actor.id,
+      dto.note || 'Designer rejected the order',
+      {},
+      'Order can only be rejected when status is PAID',
     );
+
+    const refund = await this.refunds.refundOrder(
+      order.id,
+      `Order ${order.orderNumber} was declined by the designer`,
+    );
+    return { ...updated, refund: this.describeRefund(refund) };
   }
 
-  // Designer marks as in progress
   async markInProgress(
-    userId: string,
+    actor: Actor,
     orderId: string,
-    updateDto: UpdateOrderStatusDto,
+    dto: UpdateOrderStatusDto,
   ) {
-    const order = await this.checkDesignerOwnership(userId, orderId);
-
-    if (order.status !== OrderStatus.ACCEPTED) {
-      throw new BadRequestException(
-        'Order must be accepted before marking as in progress',
-      );
-    }
-
-    return this.updateOrderStatus(
+    const order = await this.checkDesignerAccess(actor, orderId);
+    return this.transition(
       order.id,
+      [OrderStatus.ACCEPTED],
       OrderStatus.IN_PROGRESS,
-      userId,
-      updateDto.note || 'Work started on the garment',
+      actor.id,
+      dto.note || 'Work started on the garment',
+      {},
+      'Order must be accepted before marking as in progress',
     );
   }
 
-  // Designer marks as ready for pickup
-  async markReady(
-    userId: string,
-    orderId: string,
-    updateDto: UpdateOrderStatusDto,
-  ) {
-    const order = await this.checkDesignerOwnership(userId, orderId);
-
-    if (order.status !== OrderStatus.IN_PROGRESS) {
-      throw new BadRequestException(
-        'Order must be in progress before marking as ready',
-      );
-    }
-
-    return this.updateOrderStatus(
+  async markReady(actor: Actor, orderId: string, dto: UpdateOrderStatusDto) {
+    const order = await this.checkDesignerAccess(actor, orderId);
+    return this.transition(
       order.id,
+      [OrderStatus.IN_PROGRESS],
       OrderStatus.READY_FOR_PICKUP,
-      userId,
-      updateDto.note || 'Garment ready for courier pickup',
+      actor.id,
+      dto.note || 'Garment ready for courier pickup',
       { readyAt: new Date() },
+      'Order must be in progress before marking as ready',
     );
   }
 
-  // Admin/System marks as picked up
-  async markPickedUp(orderId: string, updateDto: UpdateOrderStatusDto) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-    });
-
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.status !== OrderStatus.READY_FOR_PICKUP) {
-      throw new BadRequestException('Order must be ready for pickup');
-    }
-
-    return this.updateOrderStatus(
-      order.id,
+  async markPickedUp(actor: Actor, orderId: string, dto: UpdateOrderStatusDto) {
+    await this.findExisting(orderId);
+    return this.transition(
+      orderId,
+      [OrderStatus.READY_FOR_PICKUP],
       OrderStatus.PICKED_UP,
-      'SYSTEM',
-      updateDto.note || 'Courier picked up from designer',
+      actor.id,
+      dto.note || 'Courier picked up from designer',
       { pickedUpAt: new Date() },
+      'Order must be ready for pickup',
     );
   }
 
-  // Admin/System marks as in transit
-  async markInTransit(orderId: string, updateDto: UpdateOrderStatusDto) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-    });
-
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.status !== OrderStatus.PICKED_UP) {
-      throw new BadRequestException('Order must be picked up first');
-    }
-
-    return this.updateOrderStatus(
-      order.id,
-      OrderStatus.IN_TRANSIT,
-      'SYSTEM',
-      updateDto.note || 'Order in transit to customer',
-    );
-  }
-
-  // Admin/System marks as delivered
-  async markDelivered(orderId: string, updateDto: UpdateOrderStatusDto) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-    });
-
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.status !== OrderStatus.IN_TRANSIT) {
-      throw new BadRequestException('Order must be in transit');
-    }
-
-    // Set auto-confirm deadline (2 days from delivery)
-    const autoConfirmDays = await this.getAutoConfirmDays();
-    const autoConfirmDeadline = new Date();
-    autoConfirmDeadline.setDate(
-      autoConfirmDeadline.getDate() + autoConfirmDays,
-    );
-
-    return this.updateOrderStatus(
-      order.id,
-      OrderStatus.DELIVERED,
-      'SYSTEM',
-      updateDto.note || 'Order delivered to customer',
-      { deliveredAt: new Date(), autoConfirmDeadline },
-    );
-  }
-
-  // Customer confirms order
-  async confirmOrder(
-    userId: string,
+  async markInTransit(
+    actor: Actor,
     orderId: string,
-    updateDto: UpdateOrderStatusDto,
+    dto: UpdateOrderStatusDto,
   ) {
-    const order = await this.checkCustomerOwnership(userId, orderId);
+    await this.findExisting(orderId);
+    return this.transition(
+      orderId,
+      [OrderStatus.PICKED_UP],
+      OrderStatus.IN_TRANSIT,
+      actor.id,
+      dto.note || 'Order in transit to customer',
+      {},
+      'Order must be picked up first',
+    );
+  }
 
-    if (order.status !== OrderStatus.DELIVERED) {
-      throw new BadRequestException('Order must be delivered to confirm');
-    }
+  async markDelivered(
+    actor: Actor,
+    orderId: string,
+    dto: UpdateOrderStatusDto,
+  ) {
+    await this.findExisting(orderId);
 
-    // Update order status and release funds in a transaction
+    const autoConfirmDays = await this.settings.getNumber('auto_confirm_days');
+    const deliveredAt = new Date();
+    const autoConfirmDeadline = new Date(
+      deliveredAt.getTime() + autoConfirmDays * 24 * 60 * 60 * 1000,
+    );
+
+    return this.transition(
+      orderId,
+      [OrderStatus.IN_TRANSIT],
+      OrderStatus.DELIVERED,
+      actor.id,
+      dto.note || 'Order delivered to customer',
+      { deliveredAt, autoConfirmDeadline },
+      'Order must be in transit',
+    );
+  }
+
+  /** The customer (or an admin for them) confirms; escrow goes to the designer. */
+  async confirmOrder(actor: Actor, orderId: string, dto: UpdateOrderStatusDto) {
+    const order = await this.checkCustomerAccess(actor, orderId);
+
     let releasedAmount: number | null = null;
 
-    const updatedOrder = await this.prisma.$transaction(async (tx) => {
-      // Update order status
-      const updatedOrder = await tx.order.update({
-        where: { id: order.id },
-        data: {
-          status: OrderStatus.CONFIRMED,
-          confirmedAt: new Date(),
-        },
-        include: {
-          customer: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-            },
-          },
-          designer: {
-            select: {
-              id: true,
-              userId: true,
-              businessName: true,
-              slug: true,
-            },
-          },
-          design: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-          deliveryAddress: true,
-          payment: true,
-        },
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.order.updateMany({
+        where: { id: order.id, status: OrderStatus.DELIVERED },
+        data: { status: OrderStatus.CONFIRMED, confirmedAt: new Date() },
       });
 
-      // Create status history
+      if (moved.count === 0) {
+        throw new BadRequestException('Order must be delivered to confirm');
+      }
+
       await tx.orderStatusHistory.create({
         data: {
           orderId: order.id,
-          fromStatus: order.status,
+          fromStatus: OrderStatus.DELIVERED,
           toStatus: OrderStatus.CONFIRMED,
-          note: updateDto.note || 'Customer confirmed satisfaction',
-          changedBy: userId,
+          note:
+            dto.note ||
+            (actor.role === UserRole.ADMIN
+              ? 'Confirmed by an admin'
+              : 'Customer confirmed satisfaction'),
+          changedBy: actor.id,
         },
       });
 
-      // Release funds
-      if (
-        updatedOrder.payment &&
-        updatedOrder.payment.status === PaymentStatus.HELD_IN_ESCROW
-      ) {
-        const designerEarnings =
-          Number(updatedOrder.totalPrice) -
-          Number(updatedOrder.platformCommission);
-        releasedAmount = designerEarnings;
-
-        // Update payment status
-        await tx.payment.update({
-          where: { id: updatedOrder.payment.id },
-          data: {
-            status: PaymentStatus.RELEASED,
-            releasedAt: new Date(),
-          },
-        });
-
-        // Create ESCROW_RELEASE transaction for designer
-        await tx.walletTransaction.create({
-          data: {
-            userId: updatedOrder.designer.userId,
-            paymentId: updatedOrder.payment.id,
-            type: TransactionType.ESCROW_RELEASE,
-            amount: designerEarnings,
-            currency: updatedOrder.currency,
-            description: `Earnings released for order ${updatedOrder.orderNumber}`,
-          },
-        });
-
-        // Create COMMISSION_DEDUCTION transaction (for record keeping)
-        await tx.walletTransaction.create({
-          data: {
-            userId: updatedOrder.designer.userId,
-            paymentId: updatedOrder.payment.id,
-            type: TransactionType.COMMISSION_DEDUCTION,
-            amount: updatedOrder.platformCommission,
-            currency: updatedOrder.currency,
-            description: `Platform commission for order ${updatedOrder.orderNumber}`,
-          },
-        });
-      }
-
-      return updatedOrder;
+      releasedAmount = await releaseEscrow(tx, order.id);
     });
+
+    const updatedOrder = await this.findOne(order.id);
 
     try {
       await this.notificationsService.notifyOrderUpdate(
-        updatedOrder.customer.id,
+        updatedOrder.customerId,
         updatedOrder.id,
         updatedOrder.orderNumber,
         OrderStatus.CONFIRMED,
       );
-
       await this.notificationsService.notifyOrderUpdate(
         updatedOrder.designer.userId,
         updatedOrder.id,
@@ -652,43 +552,39 @@ export class OrdersService {
         );
       }
     } catch (error) {
-      console.error('Failed to send confirmation notifications:', error);
+      this.logger.warn(`Failed to send confirmation notifications: ${error}`);
     }
 
     return updatedOrder;
   }
 
-  // Cancel order (only before accepted)
-  async cancelOrder(
-    userId: string,
-    orderId: string,
-    updateDto: UpdateOrderStatusDto,
-  ) {
-    const order = await this.checkCustomerOwnership(userId, orderId);
+  /**
+   * Cancel before the designer accepts. A paid order is refunded in full.
+   */
+  async cancelOrder(actor: Actor, orderId: string, dto: UpdateOrderStatusDto) {
+    const order = await this.checkCustomerAccess(actor, orderId);
 
-    const allowedStatuses: OrderStatus[] = [
-      OrderStatus.PENDING_PAYMENT,
-      OrderStatus.PAID,
-    ];
-
-    if (!allowedStatuses.includes(order.status)) {
-      throw new BadRequestException(
-        'Order can only be cancelled before designer accepts it',
-      );
-    }
-
-    return this.updateOrderStatus(
+    const updated = await this.transition(
       order.id,
+      [OrderStatus.PENDING_PAYMENT, OrderStatus.PAID],
       OrderStatus.CANCELLED,
-      userId,
-      updateDto.note || 'Customer cancelled the order',
+      actor.id,
+      dto.note ||
+        (actor.role === UserRole.ADMIN
+          ? 'Cancelled by an admin'
+          : 'Customer cancelled the order'),
       { cancelledAt: new Date() },
+      'Order can only be cancelled before the designer accepts it',
     );
+
+    const refund = await this.refunds.refundOrder(
+      order.id,
+      `Order ${order.orderNumber} was cancelled`,
+    );
+    return { ...updated, refund: this.describeRefund(refund) };
   }
 
-  // Get status history
   async getStatusHistory(orderId: string, userId: string) {
-    // Check authorization
     await this.findOne(orderId, userId);
 
     return this.prisma.orderStatusHistory.findMany({
@@ -697,25 +593,47 @@ export class OrdersService {
     });
   }
 
-  // Helper methods
-  private async updateOrderStatus(
+  /**
+   * Move an order from one of `from` to `to`. The status check and the write
+   * are one conditional update, so two requests racing (a double tap, or
+   * the designer and an admin at once) cannot both succeed.
+   */
+  private async transition(
     orderId: string,
-    newStatus: OrderStatus,
+    from: OrderStatus[],
+    to: OrderStatus,
     changedBy: string,
     note: string,
-    additionalData: any = {},
+    additionalData: Prisma.OrderUpdateManyMutationInput,
+    invalidMessage: string,
   ) {
     const order = await this.prisma.$transaction(async (tx) => {
-      const currentOrder = await tx.order.findUnique({
+      const current = await tx.order.findUnique({
         where: { id: orderId },
+        select: { status: true },
       });
 
-      const updatedOrder = await tx.order.update({
-        where: { id: orderId },
+      const moved = await tx.order.updateMany({
+        where: { id: orderId, status: { in: from } },
+        data: { status: to, ...additionalData },
+      });
+
+      if (!current || moved.count === 0) {
+        throw new BadRequestException(invalidMessage);
+      }
+
+      await tx.orderStatusHistory.create({
         data: {
-          status: newStatus,
-          ...additionalData,
+          orderId,
+          fromStatus: current.status,
+          toStatus: to,
+          note,
+          changedBy,
         },
+      });
+
+      return tx.order.findUniqueOrThrow({
+        where: { id: orderId },
         include: {
           customer: {
             select: {
@@ -740,90 +658,87 @@ export class OrdersService {
           },
         },
       });
-
-      await tx.orderStatusHistory.create({
-        data: {
-          orderId,
-          fromStatus: currentOrder!.status,
-          toStatus: newStatus,
-          note,
-          changedBy,
-        },
-      });
-
-      return updatedOrder;
     });
 
-    // Send notifications after transaction succeeds
     try {
-      // Notify customer about order status change
       await this.notificationsService.notifyOrderUpdate(
         order.customer.id,
         order.id,
         order.orderNumber,
-        newStatus,
+        to,
       );
 
-      // Notify designer about order status change (for customer-initiated actions)
-      if (
-        newStatus === OrderStatus.CONFIRMED ||
-        newStatus === OrderStatus.RETURN_REQUESTED ||
-        newStatus === OrderStatus.CANCELLED
-      ) {
+      // The designer hears about what the customer (or an admin) did, and
+      // about new paid work.
+      const designerHears: OrderStatus[] = [
+        OrderStatus.CANCELLED,
+        OrderStatus.PICKED_UP,
+        OrderStatus.DELIVERED,
+      ];
+      if (designerHears.includes(to)) {
         await this.notificationsService.notifyOrderUpdate(
           order.designer.userId,
           order.id,
           order.orderNumber,
-          newStatus,
+          to,
         );
       }
     } catch (error) {
-      // Log notification errors but don't fail the order update
-      console.error('Failed to send notification:', error);
+      this.logger.warn(`Failed to send notification: ${error}`);
     }
 
     return order;
   }
 
-  private async checkDesignerOwnership(userId: string, orderId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { designerProfile: true },
-    });
-
-    if (!user?.designerProfile) {
-      throw new ForbiddenException('Not a designer');
-    }
-
+  private async findExisting(orderId: string) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    return order;
+  }
+
+  /** The designer on the order, or an admin acting for them. */
+  private async checkDesignerAccess(actor: Actor, orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { designer: { select: { userId: true } } },
     });
 
     if (!order) {
       throw new NotFoundException('Order not found');
     }
 
-    if (order.designerId !== user.designerProfile.id) {
+    if (actor.role !== UserRole.ADMIN && order.designer.userId !== actor.id) {
       throw new ForbiddenException('Not authorized to modify this order');
     }
 
     return order;
   }
 
-  private async checkCustomerOwnership(userId: string, orderId: string) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-    });
+  /** The customer on the order, or an admin acting for them. */
+  private async checkCustomerAccess(actor: Actor, orderId: string) {
+    const order = await this.findExisting(orderId);
 
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.customerId !== userId) {
+    if (actor.role !== UserRole.ADMIN && order.customerId !== actor.id) {
       throw new ForbiddenException('Not authorized to modify this order');
     }
 
     return order;
+  }
+
+  private describeRefund(refund: RefundOutcome) {
+    if (refund.refunded) {
+      return { status: 'refunded', amount: refund.amount };
+    }
+    if (refund.reason === 'nothing-held') {
+      return { status: 'not-needed' };
+    }
+    // Left in the admin refunds queue; the customer is not out of pocket
+    // for long, but they should know it is not instant.
+    return { status: 'pending' };
   }
 
   private generateOrderNumber(): string {
@@ -833,12 +748,5 @@ export class OrdersService {
     const day = String(date.getDate()).padStart(2, '0');
     const random = Math.random().toString(36).substring(2, 6).toUpperCase();
     return `STZ-${year}${month}${day}-${random}`;
-  }
-
-  private async getAutoConfirmDays(): Promise<number> {
-    const setting = await this.prisma.platformSetting.findUnique({
-      where: { key: 'auto_confirm_days' },
-    });
-    return setting ? parseInt(setting.value) : 2;
   }
 }
