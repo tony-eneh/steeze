@@ -10,6 +10,7 @@ export const routes: Routes = [
   { path: 'contact', loadComponent: () => import('./pages/contact/contact.page').then(m => m.ContactPage) },
   { path: 'terms', loadComponent: () => import('./pages/terms/terms.page').then(m => m.TermsPage) },
   { path: 'privacy', loadComponent: () => import('./pages/privacy/privacy.page').then(m => m.PrivacyPage) },
+  { path: 'delete-account', loadComponent: () => import('./pages/delete-account/delete-account.page').then(m => m.DeleteAccountPage) },
 
   // Linked from the API's emails. Prerendered as a neutral loading card; the
   // token in the query string is only read in the browser.

@@ -1,0 +1,91 @@
+<app-page-header
+  eyebrow="Your account"
+  title="Delete your Steeze account"
+  lede="You can delete your account yourself in the Steeze app, or ask us to do it by email. Here is how, and exactly what happens to your data."
+/>
+
+<section class="section">
+  <div class="container-site">
+    <div class="grid gap-6 lg:grid-cols-2">
+      <article class="card">
+        <span class="icon-tile"><app-icon name="smartphone" /></span>
+        <h2 class="mt-5 !text-2xl">In the app</h2>
+        <ol class="mt-5 space-y-3">
+          @for (step of appSteps; track step; let i = $index) {
+            <li class="flex gap-3">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-sm font-semibold text-white">{{ i + 1 }}</span>
+              <span class="pt-0.5 text-ink-700">{{ step }}</span>
+            </li>
+          }
+        </ol>
+        <p class="mt-5 text-sm text-ink-600">Your account is deleted straight away and you are signed out on every device.</p>
+      </article>
+
+      <article class="card">
+        <span class="icon-tile"><app-icon name="mail" /></span>
+        <h2 class="mt-5 !text-2xl">By email</h2>
+        <p class="mt-5 text-ink-700">
+          Write to <a [href]="mailto">{{ supportEmail }}</a> from the email address on your Steeze account, with the subject
+          "Delete my Steeze account". Writing from that address is how we know the request is yours; if you no longer have it,
+          tell us and we will find another way to check.
+        </p>
+        <p class="mt-4 text-ink-700">We reply within one business day and confirm by email once the account is deleted.</p>
+        <a [href]="mailto" class="btn-ghost mt-6">
+          <app-icon name="mail" [size]="18" />
+          Email support
+        </a>
+      </article>
+    </div>
+
+    <div class="mt-6 flex items-start gap-3 rounded-card border border-marigold-300 bg-marigold-50 p-5 text-ink-700">
+      <span class="mt-0.5 text-marigold-800"><app-icon name="circle-alert" [size]="20" /></span>
+      <div class="space-y-2">
+        <p class="font-semibold text-indigo-900">Before you delete</p>
+        <p>
+          An account cannot be deleted while one of its orders is in progress, from payment until it is confirmed, returned or
+          cancelled. Wait until those orders are finished. Orders you never paid for are cancelled for you.
+        </p>
+        <p>Designers need to withdraw their remaining balance first.</p>
+        <p>Deleting is permanent. You can sign up again later with the same email address, but your old orders do not come back.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section bg-linen-100">
+  <div class="container-site grid gap-10 lg:grid-cols-2">
+    <div>
+      <div class="flex items-center gap-3">
+        <span class="icon-tile"><app-icon name="trash-2" /></span>
+        <h2 class="!text-2xl">What we erase</h2>
+      </div>
+      <ul class="mt-6 space-y-3">
+        @for (item of erased; track item) {
+          <li class="flex gap-3 text-ink-700">
+            <span class="mt-1 shrink-0 text-indigo-700"><app-icon name="check" [size]="18" /></span>
+            <span>{{ item }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div>
+      <div class="flex items-center gap-3">
+        <span class="icon-tile-warm"><app-icon name="receipt" /></span>
+        <h2 class="!text-2xl">What we keep, and why</h2>
+      </div>
+      <ul class="mt-6 space-y-3">
+        @for (item of kept; track item) {
+          <li class="flex gap-3 text-ink-700">
+            <span class="mt-1 shrink-0 text-marigold-800"><app-icon name="receipt" [size]="18" /></span>
+            <span>{{ item }}</span>
+          </li>
+        }
+      </ul>
+      <p class="mt-6 text-sm text-ink-600">
+        We keep these records only as long as we need them for accounting, tax and dispute purposes. The
+        <a routerLink="/privacy">privacy policy</a> has the full picture.
+      </p>
+    </div>
+  </div>
+</section>
