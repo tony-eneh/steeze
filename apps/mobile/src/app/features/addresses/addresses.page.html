@@ -1,96 +1,80 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Addresses</ion-title>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profile"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Delivery addresses</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your addresses...</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="!isLoading && addresses.length">
-    <ion-card-header>
-      <ion-card-title>Saved addresses</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-item *ngFor="let address of addresses">
-        <ion-label>
-          <h3>
-            {{ address.label || 'Address' }}
-            <ion-badge *ngIf="address.isDefault" color="success">
-              Default
-            </ion-badge>
-          </h3>
-          <p>
-            {{ address.street }}, {{ address.city }}, {{ address.state }}
-          </p>
-        </ion-label>
-        <ion-button
-          *ngIf="!address.isDefault"
-          slot="end"
-          fill="clear"
-          size="small"
-          (click)="makeDefault(address)"
-        >
-          Set default
-        </ion-button>
-        <ion-button
-          slot="end"
-          fill="clear"
-          size="small"
-          color="danger"
-          (click)="remove(address)"
-        >
-          Delete
-        </ion-button>
-      </ion-item>
-    </ion-card-content>
-  </ion-card>
-
-  <app-empty-state
-    *ngIf="!isLoading && !addresses.length && !errorMessage"
-    title="No addresses yet"
-    message="Add one so couriers know where to deliver your orders."
-  ></app-empty-state>
+<ion-content>
+  @if (isLoading && !addresses.length) {
+    <app-list-skeleton [rows]="2"></app-list-skeleton>
+  } @else if (errorMessage && !addresses.length) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else if (!addresses.length) {
+    <app-empty-state
+      icon="location-outline"
+      title="No addresses yet"
+      message="Add one so the courier knows where to bring your orders."
+    ></app-empty-state>
+  } @else {
+    <ion-list inset>
+      @for (address of addresses; track address.id) {
+        <ion-item [class.editing]="editingId === address.id">
+          <ion-label class="ion-text-wrap">
+            <h3>
+              {{ address.label || 'Address' }}
+              @if (address.isDefault) {
+                <app-status-pill label="Default" tone="success"></app-status-pill>
+              }
+            </h3>
+            <p>{{ address.street }}</p>
+            <p>{{ address.city }}, {{ address.state }}{{ address.postalCode ? ' ' + address.postalCode : '' }}</p>
+            <div class="row-actions">
+              <ion-button fill="clear" size="small" (click)="edit(address)">Edit</ion-button>
+              @if (!address.isDefault) {
+                <ion-button fill="clear" size="small" (click)="makeDefault(address)">Make default</ion-button>
+              }
+              <ion-button fill="clear" size="small" color="danger" (click)="remove(address)">Delete</ion-button>
+            </div>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  }
 
   <ion-card>
     <ion-card-header>
-      <ion-card-title>Add new address</ion-card-title>
+      <ion-card-title>{{ editingId ? 'Edit address' : 'Add an address' }}</ion-card-title>
     </ion-card-header>
     <ion-card-content>
-      <ion-item>
-        <ion-label position="stacked">Label</ion-label>
-        <ion-input [(ngModel)]="label" placeholder="Home"></ion-input>
+      <ion-item class="form-item">
+        <ion-input [(ngModel)]="form.label" label="Label (optional)" labelPlacement="stacked" placeholder="Home, Office"></ion-input>
       </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Street</ion-label>
-        <ion-input [(ngModel)]="street" required></ion-input>
+      <ion-item class="form-item">
+        <ion-input [(ngModel)]="form.street" label="Street address" labelPlacement="stacked" autocomplete="street-address"></ion-input>
       </ion-item>
-      <ion-item>
-        <ion-label position="stacked">City</ion-label>
-        <ion-input [(ngModel)]="city" required></ion-input>
+      <ion-item class="form-item">
+        <ion-input [(ngModel)]="form.city" label="City" labelPlacement="stacked" autocomplete="address-level2"></ion-input>
       </ion-item>
-      <ion-item>
-        <ion-label position="stacked">State</ion-label>
-        <ion-input [(ngModel)]="state" required></ion-input>
+      <ion-item class="form-item">
+        <ion-input [(ngModel)]="form.state" label="State" labelPlacement="stacked" autocomplete="address-level1"></ion-input>
       </ion-item>
-      <ion-item>
-        <ion-label>Use as default</ion-label>
-        <ion-toggle slot="end" [(ngModel)]="isDefault"></ion-toggle>
+      <ion-item class="form-item">
+        <ion-input [(ngModel)]="form.postalCode" label="Postal code (optional)" labelPlacement="stacked" autocomplete="postal-code"></ion-input>
       </ion-item>
-      <ion-button
-        class="primary"
-        expand="block"
-        [disabled]="!canSave || isSaving"
-        (click)="save()"
-      >
-        {{ isSaving ? 'Saving...' : 'Save address' }}
-      </ion-button>
+      <ion-item class="form-item" lines="none">
+        <ion-toggle [(ngModel)]="form.isDefault" justify="space-between">Use as default</ion-toggle>
+      </ion-item>
+      <div class="page-actions">
+        <ion-button class="primary" expand="block" [disabled]="!canSave || isSaving" (click)="save()">
+          {{ isSaving ? 'Saving...' : editingId ? 'Save changes' : 'Save address' }}
+        </ion-button>
+        @if (editingId) {
+          <ion-button expand="block" fill="clear" (click)="resetForm()">Cancel editing</ion-button>
+        }
+      </div>
     </ion-card-content>
   </ion-card>
 </ion-content>

@@ -1,6 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import {
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -9,24 +11,28 @@ import {
   IonContent,
   IonHeader,
   IonItem,
-  IonLabel,
-  IonRange,
   IonTextarea,
   IonTitle,
   IonToolbar,
-  ToastController
+  NavController
 } from '@ionic/angular/standalone';
-import { NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { RatingsService } from '../../core/services/ratings.service';
+import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 import { readApiError } from '../../core/services/api-error';
+import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
+
+const SCORE_LABELS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 @Component({
   selector: 'app-rate-order',
   standalone: true,
   imports: [
+    IonBackButton,
     IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
@@ -35,46 +41,52 @@ import { readApiError } from '../../core/services/api-error';
     IonContent,
     IonHeader,
     IonItem,
-    IonLabel,
-    IonRange,
     IonTextarea,
     IonTitle,
     IonToolbar,
     FormsModule,
-    NgIf
+    StarRatingComponent
   ],
   templateUrl: './rate-order.page.html',
   styleUrl: './rate-order.page.scss'
 })
 export class RateOrderPage implements OnInit {
-  score = 5;
+  score = 0;
   comment = '';
   isSubmitting = false;
   errorMessage = '';
-
-  private orderId = '';
+  orderId = '';
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly router: Router,
+    private readonly nav: NavController,
     private readonly ratingsService: RatingsService,
-    private readonly toastController: ToastController
+    private readonly auth: AuthService,
+    private readonly toast: ToastService
   ) {}
+
+  get isDesigner(): boolean {
+    return this.auth.isDesigner();
+  }
+
+  get scoreLabel(): string {
+    return SCORE_LABELS[this.score] ?? '';
+  }
 
   ngOnInit(): void {
     this.orderId = this.route.snapshot.paramMap.get('id') ?? '';
-
     if (!this.orderId) {
-      this.errorMessage = 'No order was supplied to rate.';
+      this.errorMessage = 'No order was given to rate.';
     }
   }
 
   submit(): void {
-    if (!this.orderId || this.isSubmitting) {
+    if (!this.orderId || !this.score || this.isSubmitting) {
       return;
     }
 
     this.isSubmitting = true;
+    this.errorMessage = '';
     this.ratingsService
       .rateOrder(this.orderId, {
         score: this.score,
@@ -83,26 +95,16 @@ export class RateOrderPage implements OnInit {
       .subscribe({
         next: () => {
           this.isSubmitting = false;
-          void this.notify('Thanks for rating this order.');
-          void this.router.navigate(['/orders', this.orderId]);
+          void this.toast.show('Thanks for your rating.');
+          void this.nav.navigateBack(
+            this.isDesigner ? ['/designer/orders', this.orderId] : ['/orders', this.orderId]
+          );
         },
         error: (error) => {
           this.isSubmitting = false;
-          // Rating twice, or before confirmation, is rejected by the API.
-          this.errorMessage = readApiError(
-            error,
-            'Could not submit your rating.'
-          );
+          // Rating twice, or before confirmation, is refused by the API.
+          this.errorMessage = readApiError(error, 'Could not submit your rating.');
         }
       });
-  }
-
-  private async notify(message: string): Promise<void> {
-    const toast = await this.toastController.create({
-      message,
-      duration: 3000,
-      position: 'bottom'
-    });
-    await toast.present();
   }
 }

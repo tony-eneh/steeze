@@ -1,5 +1,8 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/orders/' + orderId"></ion-back-button>
+    </ion-buttons>
     <ion-title>Rate order</ion-title>
   </ion-toolbar>
 </ion-header>
@@ -7,32 +10,34 @@
 <ion-content class="ion-padding">
   <ion-card>
     <ion-card-header>
-      <ion-card-title>How was your experience?</ion-card-title>
+      <ion-card-title>{{ isDesigner ? 'How was this customer?' : 'How did it turn out?' }}</ion-card-title>
       <ion-card-subtitle>
-        Ratings unlock once an order is confirmed, and you can leave one only
-        once.
+        You can rate a confirmed order once. Ratings are public on the
+        {{ isDesigner ? "customer's" : "designer's" }} profile.
       </ion-card-subtitle>
     </ion-card-header>
     <ion-card-content>
-      <ion-range min="1" max="5" step="1" snaps [(ngModel)]="score"></ion-range>
-      <p class="score">Score: {{ score }} / 5</p>
-      <ion-item>
-        <ion-label position="stacked">Comment</ion-label>
+      <div class="stars">
+        <app-star-rating [value]="score" (valueChange)="score = $event" [size]="40"></app-star-rating>
+        <p class="score-label">{{ scoreLabel }}</p>
+      </div>
+      <ion-item class="form-item">
         <ion-textarea
           [(ngModel)]="comment"
-          placeholder="Optional, max 500 characters"
-          maxlength="500"
+          label="Comment (optional)"
+          labelPlacement="stacked"
+          [placeholder]="isDesigner ? 'Easy to work with? Clear about what they wanted?' : 'Fit, finish, communication, delivery time'"
+          [maxlength]="500"
+          [counter]="true"
+          [autoGrow]="true"
         ></ion-textarea>
       </ion-item>
 
-      <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+      @if (errorMessage) {
+        <p class="error-text" role="alert">{{ errorMessage }}</p>
+      }
 
-      <ion-button
-        class="primary"
-        expand="block"
-        [disabled]="isSubmitting"
-        (click)="submit()"
-      >
+      <ion-button class="primary submit" expand="block" [disabled]="isSubmitting || !score || !orderId" (click)="submit()">
         {{ isSubmitting ? 'Submitting...' : 'Submit rating' }}
       </ion-button>
     </ion-card-content>
