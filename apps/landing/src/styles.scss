@@ -183,6 +183,10 @@
     @apply block w-full rounded-lg border border-linen-300 bg-white px-3.5 py-3 text-base text-ink-900 transition placeholder:text-ink-400 hover:border-indigo-300 focus:border-indigo-600;
   }
 
+  select.field-input {
+    @apply min-h-[3.25rem];
+  }
+
   .field-input[aria-invalid='true'] {
     @apply border-clay-600;
   }
