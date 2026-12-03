@@ -25,5 +25,8 @@ export const routes: Routes = [
   { path: 'orders', loadComponent: () => import('./pages/order/order.page').then(m => m.OrderPage) },
   { path: 'orders/:id', loadComponent: () => import('./pages/order/order.page').then(m => m.OrderPage) },
 
-  { path: '**', redirectTo: '' }
+  // Unknown URLs. /404 is prerendered so vercel.json can serve it with a 404
+  // status; the wildcard shows the same page after client-side navigation.
+  { path: '404', loadComponent: () => import('./pages/not-found/not-found.page').then(m => m.NotFoundPage) },
+  { path: '**', loadComponent: () => import('./pages/not-found/not-found.page').then(m => m.NotFoundPage) }
 ];
