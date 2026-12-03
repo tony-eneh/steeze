@@ -1,58 +1,103 @@
-<div class="dashboard">
-  <div class="header">
-    <div>
-      <h2>Dashboard</h2>
-      <p class="muted">Marketplace pulse at a glance.</p>
-    </div>
+<div class="page-header">
+  <div>
+    <h2>Dashboard</h2>
+    <p class="muted">What needs doing, and how the marketplace is moving.</p>
   </div>
-
-  <div class="loading" *ngIf="isLoading">
-    <mat-spinner diameter="32"></mat-spinner>
-  </div>
-
-  <ng-container *ngIf="!isLoading && stats">
-    <section class="stats">
-      <app-stat-card title="Total Users" [value]="stats.totalUsers"></app-stat-card>
-      <app-stat-card title="Designers" [value]="stats.totalDesigners"></app-stat-card>
-      <app-stat-card title="Orders" [value]="stats.totalOrders"></app-stat-card>
-      <app-stat-card title="Revenue" [value]="stats.totalRevenue | currency : 'NGN' : 'symbol' : '1.0-0'"></app-stat-card>
-      <app-stat-card title="Pending Orders" [value]="stats.pendingOrders"></app-stat-card>
-      <app-stat-card title="Completed" [value]="stats.completedOrders"></app-stat-card>
-    </section>
-
-    <section class="grid">
-      <mat-card class="panel">
-        <div class="panel-header">
-          <h3>Orders by Status</h3>
-          <span class="muted">Live distribution</span>
-        </div>
-        <canvas baseChart [data]="barChartData" [options]="barChartOptions" chartType="bar"></canvas>
-      </mat-card>
-
-      <mat-card class="panel" *ngIf="payments">
-        <div class="panel-header">
-          <h3>Escrow Overview</h3>
-          <span class="muted">Funds in motion</span>
-        </div>
-        <div class="payment-grid">
-          <div>
-            <p class="label">Total Escrow</p>
-            <p class="value">{{ payments.totalEscrow | currency : 'NGN' : 'symbol' : '1.0-0' }}</p>
-          </div>
-          <div>
-            <p class="label">Released</p>
-            <p class="value">{{ payments.totalReleased | currency : 'NGN' : 'symbol' : '1.0-0' }}</p>
-          </div>
-          <div>
-            <p class="label">Refunded</p>
-            <p class="value">{{ payments.totalRefunded | currency : 'NGN' : 'symbol' : '1.0-0' }}</p>
-          </div>
-          <div>
-            <p class="label">Pending Releases</p>
-            <p class="value">{{ payments.pendingReleaseCount }}</p>
-          </div>
-        </div>
-      </mat-card>
-    </section>
-  </ng-container>
+  <button mat-stroked-button color="primary" type="button" [disabled]="autoConfirmRunning" (click)="runAutoConfirm()">
+    <mat-icon>event_available</mat-icon>
+    {{ autoConfirmRunning ? 'Running...' : 'Run auto-confirm now' }}
+  </button>
 </div>
+
+@if (autoConfirmResult; as run) {
+  <section class="panel run-result" aria-live="polite">
+    <mat-icon>task_alt</mat-icon>
+    <span>
+      Auto-confirm ran at {{ run.ranAt.toLocaleTimeString() }}:
+      <strong>{{ run.found }}</strong> due, <strong>{{ run.confirmed }}</strong> confirmed,
+      <strong>{{ run.skipped }}</strong> skipped (already handled), <strong>{{ run.failed }}</strong> failed.
+    </span>
+    @if (run.failed) {
+      <span class="failure">Failed orders stay delivered; the API log has the reason.</span>
+    }
+  </section>
+}
+
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+}
+
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+}
+
+@if (stats) {
+  <h3 class="section-title">Needs attention</h3>
+  <section class="attention">
+    @for (item of attention; track item.label) {
+      <a class="attention-card" [class.idle]="!item.count" [routerLink]="item.route" [queryParams]="item.queryParams">
+        <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+        <span class="count">{{ item.count }}</span>
+        <span class="label">{{ item.label }}</span>
+        <span class="caption">{{ item.caption }}</span>
+      </a>
+    }
+  </section>
+
+  <h3 class="section-title">Marketplace</h3>
+  <section class="stats-row">
+    <app-stat-card title="Commission earned" [value]="stats.totalRevenue | naira" caption="Kept on released orders"></app-stat-card>
+    <app-stat-card title="Gross sales" [value]="stats.grossSales | naira" caption="Confirmed order value"></app-stat-card>
+    <app-stat-card title="Orders" [value]="stats.totalOrders" [caption]="stats.completedOrders + ' completed'"></app-stat-card>
+    <app-stat-card title="In production" [value]="stats.pendingOrders" caption="Paid, accepted, in progress or ready"></app-stat-card>
+    <app-stat-card title="Users" [value]="stats.totalUsers" [caption]="stats.totalDesigners + ' designers'"></app-stat-card>
+  </section>
+
+  <section class="grid">
+    <div class="panel chart-panel">
+      <div class="panel-header">
+        <h3>Orders by status</h3>
+        <span class="muted small">All time</span>
+      </div>
+      <div class="chart-box">
+        <canvas baseChart [data]="barChartData" [options]="barChartOptions" type="bar" aria-label="Orders by status, bar chart" role="img"></canvas>
+      </div>
+      <details class="numbers">
+        <summary>Show the numbers</summary>
+        <table class="status-table">
+          @for (row of statusRows; track row.status) {
+            <tr>
+              <th scope="row"><a routerLink="/orders" [queryParams]="{ status: row.status }">{{ row.label }}</a></th>
+              <td>{{ row.count }}</td>
+            </tr>
+          }
+        </table>
+      </details>
+    </div>
+
+    @if (payments) {
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Escrow</h3>
+          <a class="small" routerLink="/payments">Payments</a>
+        </div>
+        <dl class="facts">
+          <dt>Held in escrow</dt>
+          <dd>{{ payments.totalEscrow | naira }} <span class="muted small">({{ payments.pendingReleaseCount }} payments)</span></dd>
+          <dt>Released</dt>
+          <dd>{{ payments.totalReleased | naira }}</dd>
+          <dt>Refunded</dt>
+          <dd>{{ payments.totalRefunded | naira }}</dd>
+          <dt>Refunds due</dt>
+          <dd>
+            <a routerLink="/payments" [queryParams]="{ tab: 'refunds' }">{{ payments.refundsDueAmount | naira }}</a>
+            <span class="muted small">({{ payments.refundsDueCount }} waiting)</span>
+          </dd>
+        </dl>
+      </div>
+    }
+  </section>
+}
