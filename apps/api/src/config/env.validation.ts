@@ -55,6 +55,11 @@ export const configValidationSchema = Joi.object({
   // Sends through Resend's SMTP relay when SMTP_HOST is not set.
   RESEND_API_KEY: Joi.string().optional(),
 
+  // Google sign-in: comma separated OAuth client ids an ID token may be
+  // issued for. The web client id is the one the mobile app uses on Android
+  // and the web; add the iOS client id when iOS ships.
+  GOOGLE_CLIENT_IDS: Joi.string().allow('').default(''),
+
   // Firebase
   FIREBASE_PROJECT_ID: Joi.string().optional(),
   FIREBASE_PRIVATE_KEY: Joi.string().optional(),

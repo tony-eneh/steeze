@@ -39,7 +39,9 @@ export class MailService implements OnModuleInit {
     const useResend = !explicitHost && Boolean(resendKey);
 
     const host = useResend ? RESEND_SMTP.host : explicitHost;
-    const user = useResend ? RESEND_SMTP.user : this.config.get<string>('SMTP_USER');
+    const user = useResend
+      ? RESEND_SMTP.user
+      : this.config.get<string>('SMTP_USER');
     const pass = useResend ? resendKey : this.config.get<string>('SMTP_PASS');
 
     if (!host || !user || !pass) {
@@ -81,7 +83,8 @@ export class MailService implements OnModuleInit {
 
   async send(message: MailMessage): Promise<boolean> {
     const from = this.config.get<string>('EMAIL_FROM') || DEFAULT_FROM;
-    const replyTo = this.config.get<string>('EMAIL_REPLY_TO') || DEFAULT_REPLY_TO;
+    const replyTo =
+      this.config.get<string>('EMAIL_REPLY_TO') || DEFAULT_REPLY_TO;
 
     if (!this.transporter) {
       // Outside production, surface any action link so local and CI flows that
