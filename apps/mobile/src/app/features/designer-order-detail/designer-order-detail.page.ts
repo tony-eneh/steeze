@@ -97,12 +97,19 @@ export class DesignerOrderDetailPage implements OnInit {
     return primaryImageUrl(this.order?.design.images);
   }
 
-  /** What the designer is credited: the total less Steeze's commission. */
+  /**
+   * What the designer is credited, as the API's escrow release works it out:
+   * the total less Steeze's commission and the delivery fee (the courier's).
+   */
   get payout(): number {
     if (!this.order) {
       return 0;
     }
-    return Number(this.order.totalPrice) - Number(this.order.platformCommission);
+    return (
+      Number(this.order.totalPrice) -
+      Number(this.order.platformCommission) -
+      Number(this.order.deliveryFee ?? 0)
+    );
   }
 
   get canRate(): boolean {

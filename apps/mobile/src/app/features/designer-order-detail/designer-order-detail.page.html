@@ -163,8 +163,14 @@
           </div>
           <div>
             <dt>Steeze commission</dt>
-            <dd>{{ order.platformCommission | money: order.currency }}</dd>
+            <dd>-{{ order.platformCommission | money: order.currency }}</dd>
           </div>
+          @if (+order.deliveryFee) {
+            <div>
+              <dt>Delivery (pays the courier)</dt>
+              <dd>-{{ order.deliveryFee | money: order.currency }}</dd>
+            </div>
+          }
           <div class="total">
             <dt>You receive</dt>
             <dd>{{ payout | money: order.currency }}</dd>
