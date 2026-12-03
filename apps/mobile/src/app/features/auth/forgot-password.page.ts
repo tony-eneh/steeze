@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
 import { NgIf } from '@angular/common';
 import {
+  IonBackButton,
+  IonButtons,
   IonContent,
   IonHeader,
   IonTitle,
@@ -12,12 +14,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { readApiError } from '../../core/services/api-error';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
   imports: [
     NgIf,
+    IonBackButton,
+    IonButtons,
     IonContent,
     IonHeader,
     IonTitle,
@@ -60,8 +65,7 @@ export class ForgotPasswordPage {
         this.successMessage = response.message;
       },
       error: (error) => {
-        this.errorMessage =
-          error?.error?.message ?? 'Unable to send reset email.';
+        this.errorMessage = readApiError(error, 'Unable to send the reset email.');
         this.isSubmitting = false;
       },
       complete: () => {
