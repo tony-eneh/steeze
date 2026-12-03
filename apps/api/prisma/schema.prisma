@@ -60,6 +60,14 @@ enum NotificationType {
   SYSTEM
 }
 
+enum WithdrawalStatus {
+  PENDING    // Designer asked, waiting for an admin
+  PROCESSING // Transfer sent to Paystack, waiting for its webhook
+  PAID       // Money reached the designer
+  FAILED     // Paystack failed or reversed the transfer
+  REJECTED   // Admin declined the request
+}
+
 enum DevicePlatform {
   ANDROID
   IOS
@@ -84,6 +92,13 @@ model User {
   isEmailVerified    Boolean          @default(false)
   isActive           Boolean          @default(true)
   openTailorEmail    String?          // email used on Open Tailor for measurements
+  // Bumped on password change, password reset, sign-out everywhere and
+  // account deletion. Refresh tokens carry the version they were issued at,
+  // so bumping it revokes every outstanding refresh token.
+  tokenVersion       Int              @default(0)
+  // Set when the user deletes their account; personal fields are scrubbed
+  // at the same time and the row is kept only for order history.
+  deletedAt          DateTime?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
@@ -98,6 +113,8 @@ model User {
   passwordResetTokens PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
   deviceTokens       DeviceToken[]
+  withdrawals        Withdrawal[]
+  measurementLinkCodes MeasurementLinkCode[]
 
   @@map("users")
 }
@@ -114,6 +131,9 @@ model Address {
   isDefault     Boolean  @default(false)
   latitude      Float?
   longitude     Float?
+  // Addresses used by an order are archived instead of deleted, because the
+  // order still references them.
+  deletedAt     DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -138,12 +158,21 @@ model DesignerProfile {
   averageRating     Float     @default(0)
   totalCompletedOrders Int    @default(0)
   bannerUrl         String?
+  // Why an admin declined or revoked verification, shown to the designer
+  verificationNotes String?
+  // Payout account, checked against the bank through Paystack
+  bankName          String?
+  bankCode          String?
+  accountNumber     String?
+  accountName       String?
+  paystackRecipientCode String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   designs           Design[]
   ordersAsDesigner  Order[]   @relation("DesignerOrders")
+  withdrawals       Withdrawal[]
 
   @@map("designer_profiles")
 }
@@ -253,6 +282,10 @@ model Order {
 
   // Measurement snapshot (from Open Tailor at time of order)
   measurementSnapshot   Json?             // Stores full measurement data for posterity
+
+  // The delivery address as it was when the order was placed. Editing or
+  // archiving the address later must not change where this order went.
+  deliveryAddressSnapshot Json?
 
   // Size info
   sizeLabel             String?           // e.g. "L" or "Custom"
@@ -469,4 +502,54 @@ model DeviceToken {
 
   @@index([userId])
   @@map("device_tokens")
+}
+
+model Withdrawal {
+  id            String           @id @default(uuid())
+  designerId    String
+  userId        String
+  amount        Decimal          @db.Decimal(12, 2)
+  currency      String           @default("NGN")
+  status        WithdrawalStatus @default(PENDING)
+  // Bank details copied when the request is made, so editing the payout
+  // account later cannot redirect a pending withdrawal.
+  bankName      String
+  bankCode      String
+  accountNumber String
+  accountName   String
+  recipientCode String?
+  reference     String           @unique // Sent to Paystack as the transfer reference
+  transferCode  String?
+  adminNotes    String?
+  failureReason String?
+  processedBy   String?          // Admin user id
+  processedAt   DateTime?
+  paidAt        DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  designer      DesignerProfile  @relation(fields: [designerId], references: [id])
+  user          User             @relation(fields: [userId], references: [id])
+
+  @@index([designerId])
+  @@index([status])
+  @@map("withdrawals")
+}
+
+// One-time code emailed to an Open Tailor address before it can be linked,
+// so nobody can read or overwrite another person's measurements.
+model MeasurementLinkCode {
+  id        String    @id @default(uuid())
+  userId    String
+  email     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("measurement_link_codes")
 }
