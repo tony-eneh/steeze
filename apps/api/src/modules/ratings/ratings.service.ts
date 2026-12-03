@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRatingDto } from './dto/create-rating.dto';
@@ -12,6 +13,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class RatingsService {
+  private readonly logger = new Logger(RatingsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
@@ -116,7 +119,7 @@ export class RatingsService {
         raterName,
       );
     } catch (error) {
-      console.error('Failed to send rating notification:', error);
+      this.logger.warn(`Failed to send rating notification: ${error}`);
     }
 
     return rating;
