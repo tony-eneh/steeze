@@ -1,51 +1,113 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { MatTableModule } from '@angular/material/table';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatChipsModule } from '@angular/material/chips';
 import { AdminApiService } from '../../core/services/admin-api.service';
-import { OrderStatus, OrderSummary } from '../../core/models/api.types';
+import { ORDER_STATUSES, OrderStatus, OrderSummary, PaginationMeta } from '../../core/models/api.types';
+import { StatusChipComponent } from '../../shared/components/status-chip/status-chip.component';
+import { EnumLabelPipe } from '../../shared/pipes/enum-label.pipe';
+import { NairaPipe } from '../../shared/pipes/naira.pipe';
+import { readApiError } from '../../shared/utils/api-error';
+import { PAGE_SIZES, pagePatch, patchQuery, readLimit, readOption, readPage } from '../../shared/utils/list-query';
 
 @Component({
   selector: 'app-orders',
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
     ReactiveFormsModule,
+    RouterLink,
     MatTableModule,
     MatFormFieldModule,
     MatSelectModule,
+    MatInputModule,
+    MatIconModule,
+    MatButtonModule,
+    MatPaginatorModule,
     MatProgressSpinnerModule,
-    MatChipsModule
+    StatusChipComponent,
+    EnumLabelPipe,
+    NairaPipe
   ],
-  templateUrl: './orders.component.html',
-  styleUrl: './orders.component.scss'
+  templateUrl: './orders.component.html'
 })
 export class OrdersComponent implements OnInit {
-  readonly statusControl = new FormControl('');
-  readonly displayedColumns = ['orderNumber', 'customer', 'designer', 'status', 'total'];
-  orders: OrderSummary[] = [];
-  isLoading = true;
+  readonly statuses = ORDER_STATUSES;
+  readonly pageSizes = PAGE_SIZES;
+  readonly statusControl = new FormControl<OrderStatus | ''>('', { nonNullable: true });
+  readonly searchControl = new FormControl('', { nonNullable: true });
+  readonly displayedColumns = ['orderNumber', 'customer', 'designer', 'status', 'payment', 'total'];
 
-  constructor(private adminApi: AdminApiService) {}
+  orders: OrderSummary[] = [];
+  meta: PaginationMeta = { page: 1, limit: 20, total: 0, totalPages: 0 };
+  isLoading = true;
+  error = '';
+
+  private request?: Subscription;
+
+  constructor(
+    private adminApi: AdminApiService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private destroyRef: DestroyRef
+  ) {}
 
   ngOnInit(): void {
-    this.loadOrders();
-    this.statusControl.valueChanges.subscribe(() => this.loadOrders());
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const status = readOption(params, 'status', ORDER_STATUSES);
+      const search = params.get('search') ?? '';
+      this.statusControl.setValue(status, { emitEvent: false });
+      if (this.searchControl.value.trim() !== search) {
+        this.searchControl.setValue(search, { emitEvent: false });
+      }
+      this.load(status, search, readPage(params), readLimit(params));
+    });
+
+    this.statusControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((status) => patchQuery(this.router, this.route, { status: status || null, page: null }));
+
+    this.searchControl.valueChanges
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((search) => patchQuery(this.router, this.route, { search: search.trim() || null, page: null }));
   }
 
-  loadOrders(): void {
+  onPage(event: PageEvent): void {
+    patchQuery(this.router, this.route, pagePatch(event));
+  }
+
+  open(order: OrderSummary): void {
+    this.router.navigate(['/orders', order.id]);
+  }
+
+  retry(): void {
+    const params = this.route.snapshot.queryParamMap;
+    this.load(this.statusControl.value, this.searchControl.value, readPage(params), readLimit(params));
+  }
+
+  private load(status: OrderStatus | '', search: string, page: number, limit: number): void {
+    this.request?.unsubscribe();
     this.isLoading = true;
-    const status = this.statusControl.value || undefined;
-    this.adminApi.listOrders({ status: status as OrderStatus | undefined }).subscribe({
+    this.error = '';
+    this.request = this.adminApi.listOrders({ status, search, page, limit }).subscribe({
       next: (response) => {
         this.orders = response.data;
+        this.meta = response.meta;
         this.isLoading = false;
       },
-      error: () => {
+      error: (error) => {
+        this.orders = [];
+        this.error = readApiError(error, 'Could not load orders.');
         this.isLoading = false;
       }
     });
