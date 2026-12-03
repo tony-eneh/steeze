@@ -94,7 +94,7 @@
     </div>
     <div class="mt-12 flex flex-wrap items-center gap-3">
       <a class="btn-primary" routerLink="/pricing">Check the fees</a>
-      <a class="btn-ghost" routerLink="/contact">Talk to us first</a>
+      <a class="btn-ghost" routerLink="/contact" [queryParams]="{ topic: 'Designers' }">Talk to us first</a>
     </div>
   </div>
 </section>
