@@ -1,42 +1,48 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profile"></ion-back-button>
+    </ion-buttons>
     <ion-title>Ratings</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your ratings...</ion-card-content>
-  </ion-card>
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="!isLoading && ratings.length">
-    <ion-card-header>
-      <ion-card-title>Your ratings</ion-card-title>
-      <ion-card-subtitle>
-        {{ average }} average across {{ ratings.length }} rated
-        {{ ratings.length === 1 ? 'order' : 'orders' }}
-      </ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-list>
-        <ion-item *ngFor="let rating of ratings">
+  @if (isLoading && !ratings.length) {
+    <app-list-skeleton [rows]="3"></app-list-skeleton>
+  } @else if (errorMessage && !ratings.length) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else if (!ratings.length) {
+    <app-empty-state
+      icon="star-outline"
+      title="No ratings yet"
+      message="Ratings appear once an order you were part of is confirmed and rated."
+    ></app-empty-state>
+  } @else {
+    <div class="summary">
+      <strong>{{ average | number: '1.1-1' }}</strong>
+      <app-star-rating [value]="average" [readonly]="true" [size]="20"></app-star-rating>
+      <span class="muted">from {{ total }} {{ total === 1 ? 'rating' : 'ratings' }}</span>
+    </div>
+    <ion-list inset>
+      @for (rating of ratings; track rating.id) {
+        <ion-item>
           <ion-label class="ion-text-wrap">
-            <h3>{{ stars(rating.score) }}</h3>
-            <p>{{ rating.comment || 'No comment left' }}</p>
+            <app-star-rating [value]="rating.score" [readonly]="true" [size]="16"></app-star-rating>
+            <p>{{ rating.comment || 'No comment left.' }}</p>
+            <p class="note">
+              @if (rating.rater) {
+                {{ rating.rater.firstName }} {{ rating.rater.lastName.charAt(0) }}. ·
+              }
+              {{ rating.createdAt | date: 'd MMM y' }}
+            </p>
           </ion-label>
-          <ion-note slot="end">{{ rating.createdAt | date }}</ion-note>
         </ion-item>
-      </ion-list>
-    </ion-card-content>
-  </ion-card>
-
-  <app-empty-state
-    *ngIf="!isLoading && !ratings.length && !errorMessage"
-    title="No ratings yet"
-    message="Ratings appear once an order you were part of is confirmed."
-  ></app-empty-state>
+      }
+    </ion-list>
+  }
 </ion-content>

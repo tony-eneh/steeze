@@ -1,0 +1,92 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/dashboard"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Shop profile</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (isLoading && !shop) {
+    <app-list-skeleton [rows]="4"></app-list-skeleton>
+  } @else if (errorMessage && !shop) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  }
+
+  @if (shop; as shop) {
+    @if (shop.isVerified) {
+      <div class="banner info">
+        <p>
+          <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+          <strong> Verified.</strong> Customers can find your shop and order your
+          published designs.
+        </p>
+        <ion-button size="small" fill="outline" [routerLink]="['/designers', shop.slug]">
+          See your public page
+        </ion-button>
+      </div>
+    } @else {
+      <div class="banner">
+        <p>
+          <strong>Waiting for verification.</strong> Steeze checks every shop
+          before customers can see it. Keep your details accurate to speed it up.
+        </p>
+        @if (shop.verificationNotes) {
+          <p>Note from Steeze: {{ shop.verificationNotes }}</p>
+        }
+      </div>
+    }
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Banner</ion-card-title>
+        <ion-card-subtitle>Shown at the top of your public page</ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="banner-preview" [style.background-image]="bannerUrl ? 'url(' + bannerUrl + ')' : null"></div>
+        <label class="upload-button">
+          <input type="file" accept="image/jpeg,image/png,image/webp" [disabled]="isUploading" (change)="onBannerSelected($event)" />
+          <ion-icon name="camera-outline" aria-hidden="true"></ion-icon>
+          {{ isUploading ? 'Uploading...' : bannerUrl ? 'Change banner' : 'Add a banner' }}
+        </label>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Details</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="form.businessName" label="Business name" labelPlacement="stacked" [maxlength]="100"></ion-input>
+        </ion-item>
+        @if (form.businessName.trim() !== shop.businessName) {
+          <p class="note">Changing the name also changes your page's web address.</p>
+        }
+        <ion-item class="form-item">
+          <ion-textarea
+            [(ngModel)]="form.bio"
+            label="About your shop"
+            labelPlacement="stacked"
+            placeholder="What you make, your experience, how long orders usually take"
+            [autoGrow]="true"
+            [maxlength]="1000"
+          ></ion-textarea>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="form.shopAddress" label="Shop address (for courier pickup)" labelPlacement="stacked"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="form.shopCity" label="City" labelPlacement="stacked"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="form.shopState" label="State" labelPlacement="stacked"></ion-input>
+        </ion-item>
+        <ion-button class="primary save" expand="block" [disabled]="!canSave || isSaving" (click)="save()">
+          {{ isSaving ? 'Saving...' : 'Save changes' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
+</ion-content>

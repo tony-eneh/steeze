@@ -1,102 +1,245 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Order detail</ion-title>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/orders"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ order?.orderNumber || 'Order' }}</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading order...</ion-card-content>
-  </ion-card>
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  @if (isLoading && !order) {
+    <app-list-skeleton [rows]="4" [thumbnail]="true"></app-list-skeleton>
+  } @else if (errorMessage && !order) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  }
 
-  <ng-container *ngIf="order">
+  @if (order; as order) {
     <ion-card>
-      <ion-card-header>
-        <ion-card-title>{{ order.orderNumber }}</ion-card-title>
-        <ion-card-subtitle>{{ order.status }}</ion-card-subtitle>
-      </ion-card-header>
-      <ion-card-content>
-        <p>{{ order.design.title }} · {{ order.design.designerName }}</p>
-        <p>Total: {{ order.totalPrice | number: '1.0-0' }} {{ order.currency }}</p>
+      <ion-card-content class="summary">
+        @if (image) {
+          <img class="thumb summary-image" [src]="image" [alt]="order.design.title" />
+        }
+        <div>
+          <h2>{{ order.design.title }}</h2>
+          <p class="muted">
+            by <a [routerLink]="['/designers', order.designer.slug]">{{ order.designer.businessName }}</a>
+          </p>
+          <p class="muted">Placed {{ order.createdAt | date: 'd MMM y, h:mm a' }}</p>
+          <app-status-pill [status]="order.status"></app-status-pill>
+        </div>
       </ion-card-content>
     </ion-card>
 
-    <ion-list>
-      <ion-item>
-        <ion-label>
-          <h3>Delivery address</h3>
-          <p>{{ order.deliveryAddress }}</p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label>
-          <h3>Special instructions</h3>
-          <p>{{ order.specialInstructions || 'None' }}</p>
-        </ion-label>
-      </ion-item>
-    </ion-list>
+    @switch (order.status) {
+      @case ('PENDING_PAYMENT') {
+        <div class="banner">
+          <p><strong>Waiting for payment.</strong> The designer sees your order once it is paid.</p>
+          <ion-button class="primary" (click)="pay()">Pay {{ order.totalPrice | money: order.currency }}</ion-button>
+        </div>
+      }
+      @case ('PAID') {
+        <div class="banner info">
+          <p>
+            Paid and held in escrow. The designer will accept or decline soon.
+            If they decline, you get a full refund.
+          </p>
+        </div>
+      }
+      @case ('DELIVERED') {
+        <div class="banner">
+          <p>
+            <strong>Is everything right?</strong> Confirm the delivery to release
+            payment to the designer.
+            @if (order.autoConfirmDeadline) {
+              If you do nothing, it is confirmed automatically on
+              {{ order.autoConfirmDeadline | date: 'd MMM, h:mm a' }}.
+            }
+          </p>
+          <ion-button class="primary" [disabled]="isSubmitting" (click)="confirmOrder()">Confirm delivery</ion-button>
+        </div>
+      }
+      @case ('REJECTED') {
+        <div class="banner danger">
+          <p>The designer declined this order. {{ refundSentence }}</p>
+        </div>
+      }
+      @case ('CANCELLED') {
+        <div class="banner danger">
+          <p>This order was cancelled. {{ refundSentence }}</p>
+        </div>
+      }
+    }
+
+    @if (canRate) {
+      <div class="banner info">
+        <p>How did it go? Rate {{ order.designer.businessName }} to help other customers.</p>
+        <ion-button [routerLink]="['/orders', order.id, 'rate']">Rate this order</ion-button>
+      </div>
+    }
 
     <ion-card>
       <ion-card-header>
-        <ion-card-title>Status timeline</ion-card-title>
+        <ion-card-title>Your choices</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <ion-list>
-          <ion-item *ngFor="let entry of order.timeline">
-            <ion-label>
-              <h3>{{ entry.status }}</h3>
-              <p>{{ entry.note || 'Update logged' }}</p>
-            </ion-label>
-            <ion-note slot="end">{{ entry.createdAt | date }}</ion-note>
-          </ion-item>
-        </ion-list>
+        <dl class="amount-rows">
+          <div>
+            <dt>Size</dt>
+            <dd>{{ order.sizeLabel || 'Made to your measurements' }}</dd>
+          </div>
+          @if (order.fabricSelection?.fabricOption; as fabric) {
+            <div>
+              <dt>Fabric</dt>
+              <dd>{{ fabric.name }}{{ fabric.color ? ', ' + fabric.color : '' }}</dd>
+            </div>
+          }
+          @for (selection of order.addOnSelections; track selection.addOn.id) {
+            <div>
+              <dt>Add-on</dt>
+              <dd>{{ selection.addOn.name }}</dd>
+            </div>
+          }
+        </dl>
+        @if (order.specialInstructions) {
+          <p class="note instructions">"{{ order.specialInstructions }}"</p>
+        }
       </ion-card-content>
     </ion-card>
 
-    <div class="actions">
-      <ion-button
-        *ngIf="canConfirm"
-        class="primary"
-        expand="block"
-        [disabled]="isSubmitting"
-        (click)="confirmOrder()"
-      >
-        Confirm delivery
-      </ion-button>
-      <ion-button
-        *ngIf="canRate"
-        fill="clear"
-        [routerLink]="['/orders', order.id, 'rate']"
-      >
-        Rate this order
-      </ion-button>
-    </div>
-
-    <ion-card *ngIf="canReturn">
+    <ion-card>
       <ion-card-header>
-        <ion-card-title>Request return</ion-card-title>
-        <ion-card-subtitle>
-          Available for 2 days after delivery
-        </ion-card-subtitle>
+        <ion-card-title>Price</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <ion-textarea
-          placeholder="What is wrong with the order?"
-          [(ngModel)]="returnReason"
-        ></ion-textarea>
-        <ion-button
-          class="secondary"
-          expand="block"
-          [disabled]="isSubmitting"
-          (click)="requestReturn()"
-        >
-          Submit return
+        <dl class="amount-rows">
+          <div>
+            <dt>Design</dt>
+            <dd>{{ order.basePrice | money: order.currency }}</dd>
+          </div>
+          @if (+order.fabricPriceAdjustment) {
+            <div>
+              <dt>Fabric</dt>
+              <dd>{{ order.fabricPriceAdjustment | money: order.currency }}</dd>
+            </div>
+          }
+          @if (+order.sizePriceAdjustment) {
+            <div>
+              <dt>Size</dt>
+              <dd>{{ order.sizePriceAdjustment | money: order.currency }}</dd>
+            </div>
+          }
+          @if (+order.addOnsTotal) {
+            <div>
+              <dt>Add-ons</dt>
+              <dd>{{ order.addOnsTotal | money: order.currency }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Delivery</dt>
+            <dd>{{ +order.deliveryFee ? (order.deliveryFee | money: order.currency) : 'Free' }}</dd>
+          </div>
+          <div class="total">
+            <dt>Total</dt>
+            <dd>{{ order.totalPrice | money: order.currency }}</dd>
+          </div>
+        </dl>
+        @if (order.payment) {
+          <p class="note">Payment: {{ paymentLabel }}</p>
+        }
+      </ion-card-content>
+    </ion-card>
+
+    @if (order.deliveryAddress; as address) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Delivery address</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <p>
+            @if (address.label) {
+              <strong>{{ address.label }}</strong><br />
+            }
+            {{ address.street }}<br />
+            {{ address.city }}, {{ address.state }}{{ address.country ? ', ' + address.country : '' }}
+          </p>
+        </ion-card-content>
+      </ion-card>
+    }
+
+    @if (order.returnRequest; as returnRequest) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Return</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <app-status-pill [status]="returnRequest.status" kind="return"></app-status-pill>
+          <p>{{ returnRequest.reason }}</p>
+          @if (returnRequest.adminNotes) {
+            <p class="note">Steeze: {{ returnRequest.adminNotes }}</p>
+          }
+        </ion-card-content>
+      </ion-card>
+    }
+
+    @if (canReturn) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Something wrong?</ion-card-title>
+          <ion-card-subtitle>
+            Request a return before you confirm
+            @if (order.autoConfirmDeadline) {
+              (until {{ order.autoConfirmDeadline | date: 'd MMM, h:mm a' }})
+            }
+          </ion-card-subtitle>
+        </ion-card-header>
+        <ion-card-content>
+          <ion-textarea
+            placeholder="Tell us what is wrong with the order"
+            [(ngModel)]="returnReason"
+            [autoGrow]="true"
+            [maxlength]="500"
+          ></ion-textarea>
+          <ion-button expand="block" fill="outline" [disabled]="isSubmitting || !returnReason.trim()" (click)="requestReturn()">
+            Request a return
+          </ion-button>
+        </ion-card-content>
+      </ion-card>
+    }
+
+    @if (order.statusHistory.length) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Progress</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <ol class="timeline">
+            @for (entry of order.statusHistory; track $index) {
+              <li>
+                <p class="timeline__title">{{ entry.toStatus | statusLabel }}</p>
+                <p class="timeline__meta">
+                  {{ entry.createdAt | date: 'd MMM y, h:mm a' }}
+                  @if (entry.note) {
+                    <br />{{ entry.note }}
+                  }
+                </p>
+              </li>
+            }
+          </ol>
+        </ion-card-content>
+      </ion-card>
+    }
+
+    @if (canCancel) {
+      <div class="ion-padding">
+        <ion-button expand="block" fill="clear" color="danger" [disabled]="isSubmitting" (click)="cancelOrder()">
+          Cancel order
         </ion-button>
-      </ion-card-content>
-    </ion-card>
-  </ng-container>
+      </div>
+    }
+  }
 </ion-content>

@@ -1,56 +1,91 @@
 <ion-header>
   <ion-toolbar color="primary">
-    <ion-title>Steeze</ion-title>
+    <ion-title>
+      <img class="wordmark" src="assets/brand/steeze-logo-light.svg" alt="Steeze" height="26" />
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button routerLink="/notifications" aria-label="Notifications">
+        <ion-icon slot="icon-only" name="notifications-outline"></ion-icon>
+        @if (unreadCount() > 0) {
+          <ion-badge class="bell-badge" color="secondary">{{ unreadCount() > 99 ? '99+' : unreadCount() }}</ion-badge>
+        }
+      </ion-button>
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
   <section class="hero">
-    <div>
-      <h1>Bespoke fashion, streamlined.</h1>
-      <p>Track orders, chat with designers, and manage measurements in one app.</p>
-    </div>
-    <ion-chip color="secondary">New drops weekly</ion-chip>
+    <p class="eyebrow">Hello{{ firstName ? ', ' + firstName : '' }}</p>
+    <h1>Bespoke fashion, without the gamble.</h1>
+    <p>
+      Clothes cut to your measurements by designers you can check. Your payment
+      stays in escrow until you confirm delivery.
+    </p>
   </section>
 
+  <h2 class="section-title">Shop by category</h2>
+  <div class="scroll-row">
+    @for (category of categories; track category) {
+      <ion-chip [routerLink]="['/tabs/explore']" [queryParams]="{ category: category }">
+        {{ category }}
+      </ion-chip>
+    }
+  </div>
+
   <app-section-header
-    title="Trending designs"
+    title="New designs"
     subtitle="Fresh looks from verified designers."
-    linkLabel="Explore"
+    linkLabel="See all"
     linkUrl="/tabs/explore"
   ></app-section-header>
 
-  <ion-grid *ngIf="!isLoading && designs.length">
-    <ion-row>
-      <ion-col size="6" *ngFor="let design of designs">
-        <ion-card class="design-card" [routerLink]="['/designs', design.id]">
-          <div class="design-image"></div>
-          <ion-card-header>
-            <ion-card-title>{{ design.title }}</ion-card-title>
-            <ion-card-subtitle>{{ design.designerName }}</ion-card-subtitle>
-          </ion-card-header>
-          <ion-card-content>
-            {{ design.basePrice | number: '1.0-0' }} {{ design.currency }}
-          </ion-card-content>
-        </ion-card>
-      </ion-col>
-    </ion-row>
-  </ion-grid>
+  @if (isLoading && !designs.length) {
+    <app-list-skeleton [rows]="3" [thumbnail]="true"></app-list-skeleton>
+  } @else if (errorMessage && !designs.length) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else if (!designs.length) {
+    <app-empty-state
+      icon="shirt-outline"
+      title="No designs yet"
+      message="Designers are setting up shop. Check back soon."
+    ></app-empty-state>
+  } @else {
+    <div class="design-grid">
+      @for (design of designs; track design.id) {
+        <app-design-card [design]="design"></app-design-card>
+      }
+    </div>
+  }
 
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading latest designs...</ion-card-content>
-  </ion-card>
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-card class="feature-card">
-    <ion-card-header>
-      <ion-card-title>Featured designers</ion-card-title>
-      <ion-card-subtitle>Crafted in Lagos, Abuja, and beyond</ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      Follow designers to get notified when they publish new looks.
-    </ion-card-content>
-  </ion-card>
+  @if (designers.length) {
+    <app-section-header
+      title="Designers"
+      subtitle="Verified tailors and fashion houses."
+      linkLabel="Find more"
+      linkUrl="/tabs/explore"
+    ></app-section-header>
+    <div class="scroll-row designers">
+      @for (designer of designers; track designer.id) {
+        <a class="designer-tile" [routerLink]="['/designers', designer.slug]">
+          <span class="avatar-initial">
+            @if (designer.user?.avatarUrl) {
+              <img [src]="designer.user?.avatarUrl" alt="" />
+            } @else {
+              {{ designer.businessName.charAt(0) }}
+            }
+          </span>
+          <strong>{{ designer.businessName }}</strong>
+          <small>{{ designer.shopCity || 'Nigeria' }}</small>
+          @if (designer.averageRating > 0) {
+            <small>{{ designer.averageRating | number: '1.1-1' }} ★</small>
+          }
+        </a>
+      }
+    </div>
+  }
 </ion-content>

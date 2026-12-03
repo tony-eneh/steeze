@@ -1,80 +1,119 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import {
+  IonBadge,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
+  IonCardSubtitle,
   IonCardTitle,
   IonContent,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
   IonNote,
+  IonRefresher,
+  IonRefresherContent,
   IonTitle,
-  IonToolbar
+  IonToolbar,
+  RefresherCustomEvent
 } from '@ionic/angular/standalone';
-import { DecimalPipe, NgFor, NgIf } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { DesignerService } from '../../core/services/designer.service';
+import { NotificationsService } from '../../core/services/notifications.service';
 import {
   DesignerEarnings,
-  DesignerOrder
+  DesignerSelf
 } from '../../core/models/designer.models';
-
-// Orders sitting in these statuses are the ones needing the designer to act.
-const ACTIONABLE = ['PAID', 'ACCEPTED', 'IN_PROGRESS'];
+import { OrderSummary } from '../../core/models/order.models';
+import { readApiError } from '../../core/services/api-error';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 
 @Component({
   selector: 'app-designer-dashboard',
   standalone: true,
   imports: [
+    IonBadge,
     IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
+    IonCardSubtitle,
     IonCardTitle,
     IonContent,
     IonHeader,
+    IonIcon,
     IonItem,
     IonLabel,
     IonList,
     IonNote,
+    IonRefresher,
+    IonRefresherContent,
     IonTitle,
     IonToolbar,
-    RouterModule,
-    NgFor,
-    NgIf,
-    DecimalPipe
+    RouterLink,
+    DecimalPipe,
+    MoneyPipe,
+    ErrorStateComponent,
+    ListSkeletonComponent
   ],
   templateUrl: './designer-dashboard.page.html',
   styleUrl: './designer-dashboard.page.scss'
 })
-export class DesignerDashboardPage implements OnInit {
+export class DesignerDashboardPage {
+  readonly unreadCount = this.notifications.unreadCount;
+
   earnings: DesignerEarnings | null = null;
-  actionableOrders: DesignerOrder[] = [];
+  shop: DesignerSelf | null = null;
+  newOrders: OrderSummary[] = [];
   isLoading = true;
   errorMessage = '';
 
-  constructor(private readonly designerService: DesignerService) {}
+  constructor(
+    private readonly designerService: DesignerService,
+    private readonly notifications: NotificationsService
+  ) {}
 
-  ngOnInit(): void {
-    this.designerService.getEarnings().subscribe({
-      next: (response) => {
-        this.earnings = response.data;
+  ionViewWillEnter(): void {
+    this.load();
+    this.notifications.refreshUnreadCount();
+  }
+
+  refresh(event: RefresherCustomEvent): void {
+    this.load(() => void event.target.complete());
+  }
+
+  load(done?: () => void): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    forkJoin({
+      earnings: this.designerService.getEarnings(),
+      shop: this.designerService.getMyProfile().pipe(catchError(() => of(null))),
+      orders: this.designerService
+        .listOrders({ status: 'PAID', limit: 5 })
+        .pipe(catchError(() => of(null)))
+    }).subscribe({
+      next: ({ earnings, shop, orders }) => {
+        this.earnings = earnings.data;
+        this.shop = shop?.data ?? this.shop;
+        this.newOrders = orders?.data ?? [];
         this.isLoading = false;
+        done?.();
       },
-      error: () => {
-        this.errorMessage = 'Unable to load your dashboard.';
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load your dashboard.');
         this.isLoading = false;
-      }
-    });
-
-    this.designerService.listOrders().subscribe({
-      next: (response) => {
-        this.actionableOrders = (response.data?.data ?? []).filter((order) =>
-          ACTIONABLE.includes(order.status)
-        );
+        done?.();
       }
     });
   }

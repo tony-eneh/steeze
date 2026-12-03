@@ -17,6 +17,27 @@ export interface AuthSession extends AuthTokens {
   user: AuthUser;
 }
 
+/** GET /auth/me. */
+export interface AuthMe extends AuthUser {
+  phone?: string | null;
+  avatarUrl?: string | null;
+  isActive: boolean;
+  isEmailVerified: boolean;
+  hasPassword: boolean;
+  hasGoogle: boolean;
+}
+
+export interface ChangePasswordPayload {
+  // Required when the account has a password; omitted to set a first one.
+  currentPassword?: string;
+  newPassword: string;
+}
+
+export interface DeleteAccountPayload {
+  password?: string;
+  confirm: 'DELETE';
+}
+
 export interface LoginPayload {
   email: string;
   password: string;
@@ -41,7 +62,7 @@ export interface RegisterPayload {
   password: string;
   firstName: string;
   lastName: string;
-  role: UserRole;
+  role: Exclude<UserRole, 'ADMIN'>;
   businessName?: string;
   shopAddress?: string;
   shopCity?: string;

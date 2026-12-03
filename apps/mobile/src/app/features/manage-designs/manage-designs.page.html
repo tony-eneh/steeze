@@ -1,60 +1,71 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/dashboard"></ion-back-button>
+    </ion-buttons>
     <ion-title>My designs</ion-title>
     <ion-buttons slot="end">
-      <ion-button routerLink="/designer/designs/new">New</ion-button>
+      <ion-button routerLink="/designer/designs/new" aria-label="New design">
+        <ion-icon slot="icon-only" name="add-outline"></ion-icon>
+      </ion-button>
     </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your designs...</ion-card-content>
-  </ion-card>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  @if (isLoading && !designs.length) {
+    <app-list-skeleton [rows]="4" [thumbnail]="true"></app-list-skeleton>
+  } @else if (errorMessage && !designs.length) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else if (!designs.length) {
+    <app-empty-state
+      icon="shirt-outline"
+      title="No designs yet"
+      message="Create your first design so customers can order from you."
+    >
+      <ion-button routerLink="/designer/designs/new">Create a design</ion-button>
+    </app-empty-state>
+  } @else {
+    <p class="note ion-padding-horizontal">Swipe a design left to publish, unpublish or delete it.</p>
+    <ion-list>
+      @for (design of designs; track design.id) {
+        <ion-item-sliding>
+          <ion-item button detail [routerLink]="['/designer/designs', design.id, 'edit']">
+            <ion-thumbnail slot="start">
+              @if (primaryImage(design); as image) {
+                <img [src]="image" [alt]="design.title" />
+              }
+            </ion-thumbnail>
+            <ion-label>
+              <h3>{{ design.title }}</h3>
+              <p>{{ design.category }} · {{ design.basePrice | money: design.currency }}</p>
+              <p>
+                <app-status-pill
+                  [label]="design.isPublished ? 'Published' : 'Draft'"
+                  [tone]="design.isPublished ? 'success' : 'neutral'"
+                ></app-status-pill>
+                @if (!design.images?.length) {
+                  <span class="note"> Add photos before publishing</span>
+                }
+              </p>
+            </ion-label>
+          </ion-item>
+          <ion-item-options side="end">
+            <ion-item-option (click)="togglePublished(design)">
+              {{ design.isPublished ? 'Unpublish' : 'Publish' }}
+            </ion-item-option>
+            <ion-item-option color="danger" (click)="remove(design)">Delete</ion-item-option>
+          </ion-item-options>
+        </ion-item-sliding>
+      }
+    </ion-list>
+  }
 
-  <ion-list *ngIf="!isLoading && designs.length">
-    <ion-item-sliding *ngFor="let design of designs">
-      <ion-item [routerLink]="['/designer/designs', design.id, 'edit']" detail>
-        <ion-thumbnail slot="start" *ngIf="primaryImage(design)">
-          <img [src]="primaryImage(design)" [alt]="design.title" />
-        </ion-thumbnail>
-        <ion-label>
-          <h3>
-            {{ design.title }}
-            <ion-badge [color]="design.isPublished ? 'success' : 'medium'">
-              {{ design.isPublished ? 'Published' : 'Draft' }}
-            </ion-badge>
-          </h3>
-          <p>{{ design.category }}</p>
-          <p>
-            {{ design.currency }} {{ design.basePrice | number: '1.0-0' }}
-          </p>
-        </ion-label>
-      </ion-item>
-      <ion-item-options side="end">
-        <ion-item-option (click)="togglePublished(design)">
-          {{ design.isPublished ? 'Unpublish' : 'Publish' }}
-        </ion-item-option>
-        <ion-item-option color="danger" (click)="remove(design)">
-          Delete
-        </ion-item-option>
-      </ion-item-options>
-    </ion-item-sliding>
-  </ion-list>
-
-  <app-empty-state
-    *ngIf="!isLoading && !designs.length && !errorMessage"
-    title="No designs yet"
-    message="Create your first design so customers can order from you."
-  ></app-empty-state>
-
-  <div class="ion-padding" *ngIf="!isLoading && !designs.length">
-    <ion-button expand="block" routerLink="/designer/designs/new">
-      Create a design
-    </ion-button>
-  </div>
+  <ion-infinite-scroll [disabled]="!hasMore" (ionInfinite)="loadMore($event)">
+    <ion-infinite-scroll-content></ion-infinite-scroll-content>
+  </ion-infinite-scroll>
 </ion-content>

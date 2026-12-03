@@ -1,32 +1,51 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Orders</ion-title>
+    <ion-title>My orders</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
-  <ion-list *ngIf="!isLoading && orders.length">
-    <ion-item *ngFor="let order of orders" [routerLink]="['/orders', order.id]">
-      <ion-label>
-        <h2>{{ order.orderNumber }}</h2>
-        <p>{{ order.design.title }} · {{ order.design.designerName }}</p>
-        <p>Status: {{ order.status }}</p>
-      </ion-label>
-      <app-status-pill label="View" tone="warning"></app-status-pill>
-    </ion-item>
-  </ion-list>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your orders...</ion-card-content>
-  </ion-card>
+  @if (isLoading && !orders.length) {
+    <app-list-skeleton [rows]="5" [thumbnail]="true"></app-list-skeleton>
+  } @else if (errorMessage && !orders.length) {
+    <app-error-state [message]="errorMessage" (retry)="reload()"></app-error-state>
+  } @else if (!orders.length) {
+    <app-empty-state
+      icon="receipt-outline"
+      title="No orders yet"
+      message="Find a design you love and the designer makes it to your measurements."
+    >
+      <ion-button routerLink="/tabs/explore">Explore designs</ion-button>
+    </app-empty-state>
+  } @else {
+    <ion-list>
+      @for (order of orders; track order.id) {
+        <ion-item button detail [routerLink]="['/orders', order.id]">
+          <ion-thumbnail slot="start">
+            @if (thumbnail(order); as image) {
+              <img [src]="image" [alt]="order.design?.title" />
+            } @else {
+              <ion-icon name="shirt-outline" class="placeholder" aria-hidden="true"></ion-icon>
+            }
+          </ion-thumbnail>
+          <ion-label>
+            <h3>{{ order.design?.title || 'Order' }}</h3>
+            <p>{{ order.designer?.businessName }} · {{ order.createdAt | date: 'd MMM y' }}</p>
+            <p class="order-meta">
+              <app-status-pill [status]="order.status"></app-status-pill>
+              <strong>{{ order.totalPrice | money: order.currency }}</strong>
+            </p>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  }
 
-  <app-empty-state
-    *ngIf="!isLoading && !orders.length"
-    title="No orders yet"
-    message="Start exploring designs to place your first order."
-  ></app-empty-state>
-
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  <ion-infinite-scroll [disabled]="!hasMore" (ionInfinite)="loadMore($event)">
+    <ion-infinite-scroll-content></ion-infinite-scroll-content>
+  </ion-infinite-scroll>
 </ion-content>

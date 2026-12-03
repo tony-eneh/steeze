@@ -1,6 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import {
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -11,28 +13,38 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonNote,
+  IonRefresher,
+  IonRefresherContent,
   IonSelect,
   IonSelectOption,
   IonTextarea,
   IonTitle,
   IonToolbar,
-  ToastController
+  RefresherCustomEvent
 } from '@ionic/angular/standalone';
-import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ReturnsService } from '../../core/services/returns.service';
 import { OrdersService } from '../../core/services/orders.service';
+import { SettingsService } from '../../core/services/settings.service';
+import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 import { ReturnRequest } from '../../core/models/engagement.models';
 import { OrderSummary } from '../../core/models/order.models';
 import { readApiError } from '../../core/services/api-error';
+import { StatusPillComponent } from '../../shared/components/status-pill/status-pill.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 
 @Component({
   selector: 'app-returns',
   standalone: true,
   imports: [
+    IonBackButton,
     IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
@@ -43,25 +55,28 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
     IonItem,
     IonLabel,
     IonList,
-    IonNote,
+    IonRefresher,
+    IonRefresherContent,
     IonSelect,
     IonSelectOption,
     IonTextarea,
     IonTitle,
     IonToolbar,
-    FormsModule,
-    NgFor,
-    NgIf,
     DatePipe,
-    EmptyStateComponent
+    FormsModule,
+    StatusPillComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    ListSkeletonComponent
   ],
   templateUrl: './returns.page.html',
   styleUrl: './returns.page.scss'
 })
-export class ReturnsPage implements OnInit {
+export class ReturnsPage {
   returns: ReturnRequest[] = [];
-  /** Only delivered orders are still inside the return window. */
+  /** Delivered orders are the ones still inside the return window. */
   eligibleOrders: OrderSummary[] = [];
+  returnWindowDays = 2;
 
   selectedOrderId = '';
   reason = '';
@@ -73,22 +88,63 @@ export class ReturnsPage implements OnInit {
   constructor(
     private readonly returnsService: ReturnsService,
     private readonly ordersService: OrdersService,
-    private readonly toastController: ToastController
+    private readonly settings: SettingsService,
+    private readonly auth: AuthService,
+    private readonly router: Router,
+    private readonly toast: ToastService
   ) {}
 
-  ngOnInit(): void {
+  get isDesigner(): boolean {
+    return this.auth.isDesigner();
+  }
+
+  ionViewWillEnter(): void {
+    this.settings
+      .getPublic()
+      .subscribe((settings) => (this.returnWindowDays = settings.returnWindowDays));
     this.load();
   }
 
-  submit(): void {
-    if (!this.selectedOrderId || this.isSubmitting) {
-      return;
+  refresh(event: RefresherCustomEvent): void {
+    this.load(() => void event.target.complete());
+  }
+
+  load(done?: () => void): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    this.returnsService.list({ limit: 50 }).subscribe({
+      next: ({ data }) => {
+        this.returns = data ?? [];
+        this.isLoading = false;
+        done?.();
+      },
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load your returns.');
+        this.isLoading = false;
+        done?.();
+      }
+    });
+
+    if (!this.isDesigner) {
+      this.ordersService.listOrders({ status: 'DELIVERED', limit: 50 }).subscribe({
+        next: ({ data }) => {
+          this.eligibleOrders = data ?? [];
+          if (!this.eligibleOrders.some((order) => order.id === this.selectedOrderId)) {
+            this.selectedOrderId = '';
+          }
+        }
+      });
     }
+  }
 
+  openOrder(orderId: string): void {
+    void this.router.navigate(['/orders', orderId]);
+  }
+
+  submit(): void {
     const reason = this.reason.trim();
-
-    if (!reason) {
-      void this.notify('Tell us why you are returning the order.');
+    if (!this.selectedOrderId || !reason || this.isSubmitting) {
       return;
     }
 
@@ -98,45 +154,13 @@ export class ReturnsPage implements OnInit {
         this.isSubmitting = false;
         this.selectedOrderId = '';
         this.reason = '';
-        void this.notify('Return requested. We will arrange a courier.');
+        void this.toast.show('Return requested. Steeze will arrange a courier.');
         this.load();
       },
       error: (error) => {
         this.isSubmitting = false;
-        void this.notify(readApiError(error, 'Could not request a return.'));
+        void this.toast.show(readApiError(error, 'Could not request a return.'));
       }
     });
-  }
-
-  private load(): void {
-    this.isLoading = true;
-
-    this.returnsService.list().subscribe({
-      next: (response) => {
-        this.returns = response.data ?? [];
-        this.isLoading = false;
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load your returns.';
-        this.isLoading = false;
-      }
-    });
-
-    this.ordersService.listOrders().subscribe({
-      next: (response) => {
-        this.eligibleOrders = (response.data ?? []).filter(
-          (order) => order.status === 'DELIVERED'
-        );
-      }
-    });
-  }
-
-  private async notify(message: string): Promise<void> {
-    const toast = await this.toastController.create({
-      message,
-      duration: 3000,
-      position: 'bottom'
-    });
-    await toast.present();
   }
 }

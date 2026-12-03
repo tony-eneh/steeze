@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ApiConfigService } from './api-config.service';
-import { ApiResponse } from '../models/api.models';
+import { ApiResponse, ListResponse } from '../models/api.models';
 import { Rating, RatingPayload } from '../models/engagement.models';
+import { toParams } from '../http/params';
 
 @Injectable({ providedIn: 'root' })
 export class RatingsService {
@@ -19,9 +20,11 @@ export class RatingsService {
     );
   }
 
-  listForUser(userId: string) {
-    return this.http.get<ApiResponse<Rating[]>>(
-      `${this.apiConfig.baseUrl}/ratings/users/${userId}`
+  /** Ratings the user has received (a flat list). */
+  listForUser(userId: string, options: { page?: number; limit?: number } = {}) {
+    return this.http.get<ListResponse<Rating>>(
+      `${this.apiConfig.baseUrl}/ratings/users/${userId}`,
+      { params: toParams(options) }
     );
   }
 

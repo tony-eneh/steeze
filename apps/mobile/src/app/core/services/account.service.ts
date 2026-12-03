@@ -22,6 +22,7 @@ export class AccountService {
     );
   }
 
+  /** An empty phone string clears the number. */
   updateProfile(payload: UpdateProfilePayload) {
     return this.http.patch<ApiResponse<UserProfile>>(
       `${this.apiConfig.baseUrl}/users/me`,
@@ -49,6 +50,7 @@ export class AccountService {
     );
   }
 
+  /** An address an order used is archived rather than deleted. */
   deleteAddress(id: string) {
     return this.http.delete<ApiResponse<null>>(
       `${this.apiConfig.baseUrl}/users/me/addresses/${id}`

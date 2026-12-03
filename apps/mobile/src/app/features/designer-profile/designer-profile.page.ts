@@ -1,57 +1,68 @@
 import { Component, OnInit } from '@angular/core';
 import {
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonChip,
+  InfiniteScrollCustomEvent,
+  IonBackButton,
+  IonButtons,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonThumbnail,
+  IonIcon,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
+  IonRefresher,
+  IonRefresherContent,
   IonTitle,
-  IonToolbar
+  IonToolbar,
+  RefresherCustomEvent
 } from '@ionic/angular/standalone';
-import { DecimalPipe, NgFor, NgIf } from '@angular/common';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { DecimalPipe } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import { DesignerService } from '../../core/services/designer.service';
-import {
-  ManagedDesign,
-  PublicDesigner
-} from '../../core/models/designer.models';
+import { PublicDesigner } from '../../core/models/designer.models';
+import { DesignSummary } from '../../core/models/design.models';
+import { readApiError } from '../../core/services/api-error';
+import { DesignCardComponent } from '../../shared/components/design-card/design-card.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
+
+const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-designer-profile',
   standalone: true,
   imports: [
-    IonCard,
-    IonCardContent,
-    IonCardHeader,
-    IonCardTitle,
-    IonChip,
+    IonBackButton,
+    IonButtons,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonThumbnail,
+    IonIcon,
+    IonInfiniteScroll,
+    IonInfiniteScrollContent,
+    IonRefresher,
+    IonRefresherContent,
     IonTitle,
     IonToolbar,
-    RouterModule,
-    NgFor,
-    NgIf,
-    DecimalPipe
+    DecimalPipe,
+    DesignCardComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    ListSkeletonComponent,
+    StarRatingComponent
   ],
   templateUrl: './designer-profile.page.html',
   styleUrl: './designer-profile.page.scss'
 })
 export class DesignerProfilePage implements OnInit {
   designer: PublicDesigner | null = null;
-  designs: ManagedDesign[] = [];
+  designs: DesignSummary[] = [];
+  page = 1;
+  hasMore = false;
   isLoading = true;
+  isLoadingDesigns = true;
   errorMessage = '';
+
+  private slug = '';
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -59,34 +70,62 @@ export class DesignerProfilePage implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const slug = this.route.snapshot.paramMap.get('slug');
+    this.slug = this.route.snapshot.paramMap.get('slug') ?? '';
+    this.load();
+  }
 
-    if (!slug) {
+  refresh(event: RefresherCustomEvent): void {
+    this.load(() => void event.target.complete());
+  }
+
+  load(done?: () => void): void {
+    if (!this.slug) {
       this.errorMessage = 'Designer not found.';
       this.isLoading = false;
+      done?.();
       return;
     }
 
-    this.designerService.getPublicProfile(slug).subscribe({
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.designerService.getPublicProfile(this.slug).subscribe({
       next: (response) => {
         this.designer = response.data;
         this.isLoading = false;
+        done?.();
       },
-      error: () => {
-        this.errorMessage = 'Unable to load this designer.';
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load this designer.');
         this.isLoading = false;
+        done?.();
       }
     });
 
-    this.designerService.getPublicDesigns(slug).subscribe({
-      next: (response) => {
-        this.designs = response.data ?? [];
-      }
-    });
+    this.page = 1;
+    this.fetchDesigns(false);
   }
 
-  primaryImage(design: ManagedDesign): string | null {
-    const images = design.images ?? [];
-    return (images.find((image) => image.isPrimary) ?? images[0])?.url ?? null;
+  loadMore(event: InfiniteScrollCustomEvent): void {
+    this.page += 1;
+    this.fetchDesigns(true, () => void event.target.complete());
+  }
+
+  private fetchDesigns(append: boolean, done?: () => void): void {
+    this.isLoadingDesigns = true;
+    this.designerService
+      .getPublicDesigns(this.slug, { page: this.page, limit: PAGE_SIZE })
+      .subscribe({
+        next: ({ data, meta }) => {
+          this.designs = append ? [...this.designs, ...data] : data;
+          this.hasMore = meta.page < meta.totalPages;
+          this.isLoadingDesigns = false;
+          done?.();
+        },
+        error: () => {
+          this.hasMore = false;
+          this.isLoadingDesigns = false;
+          done?.();
+        }
+      });
   }
 }

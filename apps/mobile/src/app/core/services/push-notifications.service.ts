@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import { ApiResponse } from '../models/api.models';
+import { skipAuthRefresh } from '../http/http-context';
 import { environment } from '../../../environments/environment';
 
 type DevicePlatform = 'ANDROID' | 'IOS' | 'WEB';
@@ -51,20 +52,37 @@ export class PushNotificationsService {
     await PushNotifications.register();
   }
 
-  /** Drops the device token so a signed-out phone stops receiving alerts. */
-  async unregister(): Promise<void> {
+  /**
+   * Drops the device token so a signed-out phone stops receiving alerts, and
+   * resets the registration so the next account to sign in registers again.
+   * The session is already gone by now, so the caller passes the access
+   * token it had.
+   */
+  async unregister(accessToken: string | null): Promise<void> {
     const token = localStorage.getItem(STORED_TOKEN_KEY);
+    localStorage.removeItem(STORED_TOKEN_KEY);
 
-    if (!token) {
-      return;
+    if (this.registered) {
+      this.registered = false;
+      try {
+        await PushNotifications.removeAllListeners();
+      } catch {
+        // Nothing was listening.
+      }
     }
 
-    localStorage.removeItem(STORED_TOKEN_KEY);
+    if (!token || !accessToken) {
+      return;
+    }
 
     try {
       await firstValueFrom(
         this.http.delete<ApiResponse<{ removed: number }>>(
-          `${this.apiConfig.baseUrl}/notifications/devices/${encodeURIComponent(token)}`
+          `${this.apiConfig.baseUrl}/notifications/devices/${encodeURIComponent(token)}`,
+          {
+            headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }),
+            context: skipAuthRefresh()
+          }
         )
       );
     } catch {
@@ -86,6 +104,7 @@ export class PushNotificationsService {
       (action) => {
         const orderId = action.notification.data?.['orderId'];
 
+        // /orders/:id sends designers on to their own order view.
         if (typeof orderId === 'string' && orderId.length > 0) {
           void this.router.navigate(['/orders', orderId]);
           return;

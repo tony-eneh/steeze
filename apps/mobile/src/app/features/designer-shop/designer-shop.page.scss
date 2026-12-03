@@ -1,0 +1,28 @@
+.banner-preview {
+  height: 110px;
+  border-radius: 14px;
+  background: #22306b linear-gradient(135deg, #22306b 0%, #141b3d 100%);
+  background-size: cover;
+  background-position: center;
+  margin-bottom: 12px;
+}
+
+.upload-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #22306b;
+  color: #22306b;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    display: none;
+  }
+}
+
+.save {
+  margin-top: 16px;
+}
