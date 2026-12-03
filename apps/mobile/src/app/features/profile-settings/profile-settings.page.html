@@ -26,6 +26,32 @@
 
     <ion-card>
       <ion-card-header>
+        <ion-card-title>Profile photo</ion-card-title>
+      </ion-card-header>
+      <ion-card-content class="photo-row">
+        <span class="avatar-initial photo">
+          @if (profile.avatarUrl) {
+            <img [src]="profile.avatarUrl" alt="Your profile photo" />
+          } @else {
+            {{ initials }}
+          }
+        </span>
+        <div class="photo-actions">
+          <label class="upload-button" [class.disabled]="isUpdatingPhoto">
+            <input type="file" accept="image/jpeg,image/png,image/webp" [disabled]="isUpdatingPhoto" (change)="onPhotoSelected($event)" />
+            {{ isUpdatingPhoto ? 'Saving...' : profile.avatarUrl ? 'Change photo' : 'Add a photo' }}
+          </label>
+          @if (profile.avatarUrl) {
+            <ion-button fill="clear" color="danger" size="small" [disabled]="isUpdatingPhoto" (click)="removePhoto()">
+              Remove
+            </ion-button>
+          }
+        </div>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header>
         <ion-card-title>Your details</ion-card-title>
         <ion-card-subtitle>{{ profile.email }}</ion-card-subtitle>
       </ion-card-header>

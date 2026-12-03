@@ -5,14 +5,20 @@
 </ion-header>
 
 <ion-content>
-  <div class="identity">
-    <span class="avatar-initial large">{{ initials }}</span>
+  <a class="identity" routerLink="/profile/settings" aria-label="Edit your profile">
+    <span class="avatar-initial large">
+      @if (user()?.avatarUrl) {
+        <img [src]="user()?.avatarUrl" alt="" />
+      } @else {
+        {{ initials }}
+      }
+    </span>
     <div>
       <h2>{{ user()?.firstName }} {{ user()?.lastName }}</h2>
       <p class="muted">{{ user()?.email }}</p>
       <p class="role">{{ roleLabel }}</p>
     </div>
-  </div>
+  </a>
 
   @if (me()?.isEmailVerified === false) {
     <div class="banner">
