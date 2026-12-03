@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
+import { SettingsService } from '../../core/settings.service';
 import { AppDownloadComponent } from '../../components/app-download.component';
 import { DownloadButtonComponent } from '../../components/download-button.component';
 import { IconComponent } from '../../components/icon.component';
@@ -13,6 +14,8 @@ import { PageHeaderComponent } from '../../components/page-header.component';
   templateUrl: './for-designers.page.html'
 })
 export class ForDesignersPage {
+  readonly settings = inject(SettingsService);
+
   readonly benefits = [
     {
       icon: 'camera',

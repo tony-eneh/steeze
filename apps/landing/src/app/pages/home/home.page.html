@@ -89,7 +89,7 @@
 <!-- Assurance strip -->
 <section class="border-y border-linen-200 bg-white" aria-label="What every order includes">
   <ul class="container-site grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
-    @for (item of assurances; track item.title) {
+    @for (item of assurances(); track item.icon) {
       <li class="flex items-center gap-3">
         <span class="icon-tile-warm"><app-icon [name]="item.icon" /></span>
         <span>
@@ -170,7 +170,7 @@
 
     <ol class="relative mt-14 grid gap-10 md:grid-cols-4 md:gap-6">
       <li class="pointer-events-none absolute left-7 right-[calc(25%-1.75rem)] top-7 hidden text-linen-300 stitch-x md:block" aria-hidden="true"></li>
-      @for (step of steps; track step.title; let i = $index) {
+      @for (step of steps(); track step.title; let i = $index) {
         <li class="relative">
           <div class="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-700 text-marigold-400 shadow-card">
             <app-icon [name]="step.icon" [size]="24" />
@@ -288,7 +288,7 @@
         <h2 class="!text-white">You make the clothes. We handle the rest.</h2>
         <p class="mt-5 text-lg text-indigo-200">
           Customers pay before you cut a single piece of fabric. Steeze collects the money, sends the courier and handles returns,
-          for a 10% commission on completed orders and nothing else.
+          for a {{ settings.commission() }} commission on completed orders and nothing else.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <a class="btn-accent" routerLink="/for-designers">Sell on Steeze <app-icon name="arrow-right" [size]="18" /></a>

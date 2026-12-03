@@ -14,8 +14,8 @@
         <h2 class="mt-5 !font-sans !text-base !font-semibold !tracking-normal">For customers</h2>
         <p class="mt-3 font-display text-5xl font-semibold text-indigo-900">Free</p>
         <p class="mt-4 text-ink-600">
-          You pay the order total shown at checkout: base price, fabric, add-ons, size adjustment and delivery. Nothing is added
-          afterwards.
+          You pay the order total shown at checkout: base price, fabric, add-ons and size adjustment@if (settings.deliveryFee() > 0) {,
+          plus a flat {{ example().delivery }} delivery fee}. Nothing is added afterwards.
         </p>
       </article>
 
@@ -25,7 +25,7 @@
         </span>
         <span class="icon-tile"><app-icon name="scissors" /></span>
         <h2 class="mt-5 !font-sans !text-base !font-semibold !tracking-normal">For designers</h2>
-        <p class="mt-3 font-display text-5xl font-semibold text-indigo-900">10%<span class="ml-2 font-sans text-base font-medium text-ink-500">commission</span></p>
+        <p class="mt-3 font-display text-5xl font-semibold text-indigo-900">{{ settings.commission() }}<span class="ml-2 font-sans text-base font-medium text-ink-500">commission</span></p>
         <p class="mt-4 text-ink-600">
           Deducted from each completed order when funds are released. Listing designs, receiving orders and using the dashboard
           cost nothing.
@@ -35,7 +35,7 @@
       <article class="card flex flex-col">
         <span class="icon-tile-warm"><app-icon name="rotate-ccw" /></span>
         <h2 class="mt-5 !font-sans !text-base !font-semibold !tracking-normal">Return courier</h2>
-        <p class="mt-3 font-display text-5xl font-semibold text-indigo-900">₦2,500<span class="ml-2 font-sans text-base font-medium text-ink-500">flat</span></p>
+        <p class="mt-3 font-display text-5xl font-semibold text-indigo-900">{{ settings.returnFee() }}<span class="ml-2 font-sans text-base font-medium text-ink-500">flat</span></p>
         <p class="mt-4 text-ink-600">
           Charged only when a piece is returned because the work was not up to standard, and deducted from the designer's held
           funds.
@@ -55,11 +55,16 @@
       <p class="eyebrow">A worked example</p>
       <h2>Where every naira goes</h2>
       <p class="lede mt-5">
-        An order for a ₦45,000 design with a fabric upgrade. The customer sees this total before paying; the designer sees what
+        An order for a {{ example().base }} design with a fabric upgrade. The customer sees this total before paying; the designer sees what
         they will receive before accepting.
       </p>
       <p class="mt-6 text-sm text-ink-500">
-        Illustrative figures. Delivery is passed through to the courier and commission is calculated on the garment total.
+        Illustrative figures at today's rates.
+        @if (settings.deliveryFee() > 0) {
+          Delivery is passed through to the courier and commission is calculated on the garment total.
+        } @else {
+          Commission is calculated on the garment total.
+        }
       </p>
     </div>
 
@@ -74,27 +79,29 @@
           <tbody class="text-ink-700">
             <tr>
               <th scope="row" class="py-2.5 font-normal">Base price of the design</th>
-              <td class="py-2.5 text-right tabular-nums">₦45,000</td>
+              <td class="py-2.5 text-right tabular-nums">{{ example().base }}</td>
             </tr>
             <tr>
               <th scope="row" class="py-2.5 font-normal">Fabric upgrade</th>
-              <td class="py-2.5 text-right tabular-nums">₦5,000</td>
+              <td class="py-2.5 text-right tabular-nums">{{ example().fabric }}</td>
             </tr>
-            <tr>
-              <th scope="row" class="py-2.5 font-normal">Delivery</th>
-              <td class="py-2.5 text-right tabular-nums">₦2,500</td>
-            </tr>
+            @if (example().delivery) {
+              <tr>
+                <th scope="row" class="py-2.5 font-normal">Delivery</th>
+                <td class="py-2.5 text-right tabular-nums">{{ example().delivery }}</td>
+              </tr>
+            }
             <tr class="border-t border-linen-200 text-indigo-900">
               <th scope="row" class="py-3 font-semibold">Customer pays</th>
-              <td class="py-3 text-right font-display text-xl font-semibold tabular-nums">₦52,500</td>
+              <td class="py-3 text-right font-display text-xl font-semibold tabular-nums">{{ example().total }}</td>
             </tr>
             <tr>
-              <th scope="row" class="py-2.5 font-normal">Steeze commission (10% of the garment total)</th>
-              <td class="py-2.5 text-right tabular-nums text-clay-600">−₦5,000</td>
+              <th scope="row" class="py-2.5 font-normal">Steeze commission ({{ settings.commission() }} of the garment total)</th>
+              <td class="py-2.5 text-right tabular-nums text-clay-600">−{{ example().commission }}</td>
             </tr>
             <tr class="text-indigo-900">
               <th scope="row" class="rounded-l-xl bg-marigold-100 px-3 py-3 font-semibold">Designer receives on confirmation</th>
-              <td class="rounded-r-xl bg-marigold-100 px-3 py-3 text-right font-display text-xl font-semibold tabular-nums">₦45,000</td>
+              <td class="rounded-r-xl bg-marigold-100 px-3 py-3 text-right font-display text-xl font-semibold tabular-nums">{{ example().payout }}</td>
             </tr>
           </tbody>
         </table>
@@ -108,7 +115,7 @@
     <div class="flex flex-wrap items-center justify-between gap-8 rounded-panel bg-indigo-50 px-6 py-12 sm:px-12">
     <div>
       <h2>Still weighing it up?</h2>
-      <p class="mt-3 text-ink-600">See what designers get for their 10%, or read the questions people ask most.</p>
+      <p class="mt-3 text-ink-600">See what designers get for their {{ settings.commission() }}, or read the questions people ask most.</p>
     </div>
     <div class="flex flex-wrap gap-3">
       <a class="btn-primary" routerLink="/for-designers">See what designers get</a>
