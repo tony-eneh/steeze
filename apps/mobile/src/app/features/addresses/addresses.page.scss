@@ -1,6 +1,9 @@
-ion-button.primary {
-  margin-top: 12px;
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -10px;
+}
+
+ion-item.editing {
+  --background: #fdf6e8;
 }

@@ -1,58 +1,147 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profile"></ion-back-button>
+    </ion-buttons>
     <ion-title>Measurements</ion-title>
+    @if (record && !editing) {
+      <ion-buttons slot="end">
+        <ion-button (click)="startEditing()">Edit</ion-button>
+      </ion-buttons>
+    }
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Link Open Tailor</ion-card-title>
-      <ion-card-subtitle>
-        Link once and your measurements are attached to every order.
-      </ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-item *ngIf="linkedEmail" lines="none">
-        <ion-label class="ion-text-wrap">
-          <p>Currently linked to {{ linkedEmail }}</p>
-        </ion-label>
-      </ion-item>
+<ion-content>
+  @if (isLoading) {
+    <app-list-skeleton [rows]="4"></app-list-skeleton>
+  } @else if (loadError) {
+    <app-error-state [message]="loadError" (retry)="load()"></app-error-state>
+  } @else {
+    @if (!editing) {
+      @if (record) {
+        <p class="note ion-padding-horizontal intro">
+          Saved with Open Tailor as {{ linkedEmail }}. A copy goes with every
+          order, so the designer cuts to these numbers.
+        </p>
+        @for (section of sections; track section.title) {
+          <ion-list inset>
+            <ion-list-header><ion-label>{{ section.title }}</ion-label></ion-list-header>
+            @for (row of section.rows; track row.label) {
+              <ion-item>
+                <ion-label>{{ row.label }}</ion-label>
+                <ion-note slot="end">{{ row.value }}</ion-note>
+              </ion-item>
+            }
+          </ion-list>
+        }
+      } @else {
+        <app-empty-state
+          icon="resize-outline"
+          title="No measurements yet"
+          message="Add them once and every order you place carries them to the designer."
+        >
+          <ion-button (click)="startEditing()">Enter my measurements</ion-button>
+        </app-empty-state>
+      }
 
-      <ion-item>
-        <ion-label position="stacked">Open Tailor email</ion-label>
-        <ion-input [(ngModel)]="openTailorEmail" type="email"></ion-input>
-      </ion-item>
-      <ion-button
-        class="primary"
-        expand="block"
-        [disabled]="isLinking || !openTailorEmail"
-        (click)="link()"
-      >
-        {{ isLinking ? 'Linking...' : linkedEmail ? 'Update link' : 'Save link' }}
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Measurement summary</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p *ngIf="isLoading">Loading measurements...</p>
-
-      <p *ngIf="!isLoading && !linkedEmail">
-        Link your Open Tailor email above to pull your measurements in.
-      </p>
-
-      <p *ngIf="!isLoading && fetchMessage">{{ fetchMessage }}</p>
-
-      <ion-list *ngIf="!isLoading && measurements">
-        <ion-item *ngFor="let entry of measurements | keyvalue">
-          <ion-label>{{ entry.key }}</ion-label>
-          <ion-note slot="end">{{ entry.value }}</ion-note>
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Open Tailor account</ion-card-title>
+          <ion-card-subtitle>
+            @if (linkedEmail) {
+              Linked to {{ linkedEmail }}
+            } @else {
+              Already measured with Open Tailor? Link that account to reuse it.
+            }
+          </ion-card-subtitle>
+        </ion-card-header>
+        <ion-card-content>
+          @if (!codeSentTo) {
+            <ion-item class="form-item">
+              <ion-input
+                [(ngModel)]="linkEmailInput"
+                type="email"
+                label="Open Tailor email"
+                labelPlacement="stacked"
+                autocomplete="email"
+              ></ion-input>
+            </ion-item>
+            <ion-button expand="block" fill="outline" [disabled]="isLinking || !linkEmailInput.trim()" (click)="link()">
+              {{ isLinking ? 'Linking...' : linkedEmail ? 'Link a different account' : 'Link account' }}
+            </ion-button>
+          } @else {
+            <p>
+              We emailed a 6-digit code to <strong>{{ codeSentTo }}</strong>.
+              Enter it to prove the account is yours{{ codeExpiresIn ? ' (valid ' + codeExpiresIn + ' minutes)' : '' }}.
+            </p>
+            <ion-item class="form-item">
+              <ion-input
+                [(ngModel)]="code"
+                label="Code"
+                labelPlacement="stacked"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                [maxlength]="6"
+              ></ion-input>
+            </ion-item>
+            <div class="page-actions">
+              <ion-button class="primary" [disabled]="isLinking || !codeValid" (click)="confirmLink()">
+                {{ isLinking ? 'Checking...' : 'Confirm' }}
+              </ion-button>
+              <ion-button fill="clear" [disabled]="isLinking" (click)="link()">Send a new code</ion-button>
+              <ion-button fill="clear" color="medium" (click)="cancelLink()">Cancel</ion-button>
+            </div>
+          }
+        </ion-card-content>
+      </ion-card>
+    } @else {
+      <ion-list inset>
+        <ion-list-header><ion-label>About you</ion-label></ion-list-header>
+        <ion-item>
+          <ion-select [(ngModel)]="form.gender" label="Cut for" interface="popover">
+            <ion-select-option value="female">Women's fit</ion-select-option>
+            <ion-select-option value="male">Men's fit</ion-select-option>
+            <ion-select-option value="other">Other</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-select [(ngModel)]="form.unit" label="Unit" interface="popover">
+            <ion-select-option value="cm">Centimetres</ion-select-option>
+            <ion-select-option value="inch">Inches</ion-select-option>
+          </ion-select>
         </ion-item>
       </ion-list>
-    </ion-card-content>
-  </ion-card>
+
+      <p class="note ion-padding-horizontal">
+        Measure over light clothing with a soft tape. Leave out anything you
+        are unsure of; the designer will ask.
+      </p>
+
+      @for (group of groups; track group.title) {
+        <ion-list inset>
+          <ion-list-header><ion-label>{{ group.title }}</ion-label></ion-list-header>
+          @for (field of group.fields; track field.key) {
+            <ion-item>
+              <ion-input
+                type="number"
+                inputmode="decimal"
+                min="0"
+                [label]="field.label"
+                [placeholder]="form.unit"
+                [(ngModel)]="form.values[field.key]"
+              ></ion-input>
+            </ion-item>
+          }
+        </ion-list>
+      }
+
+      <div class="ion-padding page-actions">
+        <ion-button class="primary" expand="block" [disabled]="isSaving" (click)="save()">
+          {{ isSaving ? 'Saving...' : 'Save measurements' }}
+        </ion-button>
+        <ion-button expand="block" fill="clear" [disabled]="isSaving" (click)="editing = false">Cancel</ion-button>
+      </div>
+    }
+  }
 </ion-content>
