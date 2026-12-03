@@ -10,7 +10,7 @@ import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import {
   GoogleAuthService,
@@ -18,6 +18,7 @@ import {
 } from '../../core/services/google-auth.service';
 import { GoogleButtonComponent } from '../../shared/components/google-button/google-button.component';
 import { LoginPayload } from '../../core/models/auth.models';
+import { readApiError } from '../../core/services/api-error';
 
 @Component({
   selector: 'app-login',
@@ -41,18 +42,21 @@ import { LoginPayload } from '../../core/models/auth.models';
 export class LoginPage {
   readonly form = this.formBuilder.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]]
+    password: ['', Validators.required]
   });
 
   isSubmitting = false;
   isGoogleBusy = false;
   errorMessage = '';
+  /** Set when the app signed the user out because the session ran out. */
+  readonly sessionExpired = this.route.snapshot.queryParamMap.has('expired');
 
   constructor(
     private readonly formBuilder: FormBuilder,
     private readonly authService: AuthService,
     readonly googleAuth: GoogleAuthService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly route: ActivatedRoute
   ) {}
 
   submit(): void {
@@ -67,16 +71,18 @@ export class LoginPage {
     this.authService
       .login(this.form.getRawValue() as LoginPayload)
       .subscribe({
-      next: () => this.router.navigateByUrl('/tabs/home'),
-      error: (error) => {
-        this.errorMessage =
-          error?.error?.message ?? 'Unable to login. Please try again.';
-        this.isSubmitting = false;
-      },
-      complete: () => {
-        this.isSubmitting = false;
-      }
-    });
+        next: () => this.enterApp(),
+        error: (error) => {
+          this.errorMessage = readApiError(
+            error,
+            'Unable to sign in. Please try again.'
+          );
+          this.isSubmitting = false;
+        },
+        complete: () => {
+          this.isSubmitting = false;
+        }
+      });
   }
 
   async continueWithGoogle(): Promise<void> {
@@ -92,11 +98,12 @@ export class LoginPage {
       // A Google account new to Steeze signs up as a customer from here;
       // designers sign up from the register page with their shop details.
       this.authService.loginWithGoogle({ idToken }).subscribe({
-        next: () => this.router.navigateByUrl('/tabs/home'),
+        next: () => this.enterApp(),
         error: (error) => {
-          this.errorMessage =
-            error?.error?.message ??
-            'Unable to sign in with Google. Please try again.';
+          this.errorMessage = readApiError(
+            error,
+            'Unable to sign in with Google. Please try again.'
+          );
           this.isGoogleBusy = false;
         },
         complete: () => {
@@ -109,5 +116,12 @@ export class LoginPage {
       }
       this.isGoogleBusy = false;
     }
+  }
+
+  /** Designers land on their dashboard, customers on home. */
+  private enterApp(): void {
+    void this.router.navigateByUrl(this.authService.homeUrl(), {
+      replaceUrl: true
+    });
   }
 }

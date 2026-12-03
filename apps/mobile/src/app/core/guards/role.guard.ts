@@ -7,13 +7,11 @@ export const roleGuard = (role: UserRole): CanActivateFn => {
   return () => {
     const auth = inject(AuthService);
     const router = inject(Router);
-    const currentUser = auth.user();
-    const currentRole = currentUser?.role;
 
-    if (currentRole === role) {
+    if (auth.role() === role) {
       return true;
     }
 
-    return router.parseUrl('/tabs/home');
+    return router.parseUrl(auth.isAuthenticated() ? auth.homeUrl() : '/auth/login');
   };
 };
