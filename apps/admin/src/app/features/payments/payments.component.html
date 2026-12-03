@@ -1,21 +1,165 @@
 <div class="page-header">
   <div>
     <h2>Payments</h2>
-    <p class="muted">Escrow and release overview.</p>
+    <p class="muted">Money held in escrow, released to designers and refunded to customers.</p>
   </div>
 </div>
 
-<div class="loading" *ngIf="isLoading">
-  <mat-spinner diameter="28"></mat-spinner>
+@if (overview) {
+  <section class="stats-row">
+    <app-stat-card title="In escrow" [value]="overview.totalEscrow | naira" [caption]="overview.pendingReleaseCount + ' payments held'"></app-stat-card>
+    <app-stat-card title="Released" [value]="overview.totalReleased | naira" caption="Paid out to designers"></app-stat-card>
+    <app-stat-card title="Refunded" [value]="overview.totalRefunded | naira" caption="Sent back to customers"></app-stat-card>
+    <app-stat-card
+      title="Refunds due"
+      [value]="overview.refundsDueAmount | naira"
+      [caption]="overview.refundsDueCount + (overview.refundsDueCount === 1 ? ' customer waiting' : ' customers waiting')"
+    ></app-stat-card>
+  </section>
+}
+
+<mat-tab-group [selectedIndex]="tabIndex" (selectedIndexChange)="selectTab($event)" animationDuration="0ms" class="tabs">
+  <mat-tab label="All payments"></mat-tab>
+  <mat-tab>
+    <ng-template mat-tab-label>
+      Refunds due
+      @if (overview?.refundsDueCount) {
+        <span class="tab-count">{{ overview?.refundsDueCount }}</span>
+      }
+    </ng-template>
+  </mat-tab>
+</mat-tab-group>
+
+@if (tab === 'all') {
+  <div class="filters">
+    <mat-form-field appearance="outline">
+      <mat-label>Status</mat-label>
+      <mat-select [formControl]="statusControl">
+        <mat-option value="">All statuses</mat-option>
+        @for (status of statuses; track status) {
+          <mat-option [value]="status">{{ status | enumLabel }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+} @else {
+  <p class="muted tab-intro">
+    Payments still held in escrow on orders that were rejected, cancelled or returned. The refund was not sent
+    automatically (usually because Paystack was not configured or refused it). Send it once the cause is fixed.
+  </p>
+}
+
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+}
+
+<div class="table-card">
+  @if (isLoading) {
+    <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else if (tab === 'all') {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="rows" class="data-table">
+        <ng-container matColumnDef="order">
+          <th mat-header-cell *matHeaderCellDef>Order</th>
+          <td mat-cell *matCellDef="let payment">
+            <a class="cell-main nowrap" [routerLink]="['/orders', payment.order.id]">{{ payment.order.orderNumber }}</a>
+            <div class="cell-sub nowrap">{{ payment.order.status | enumLabel }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="people">
+          <th mat-header-cell *matHeaderCellDef>Customer and designer</th>
+          <td mat-cell *matCellDef="let payment">
+            {{ payment.order.customer?.firstName }} {{ payment.order.customer?.lastName }}
+            <div class="cell-sub">{{ payment.order.designer?.businessName }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef>Amount</th>
+          <td mat-cell *matCellDef="let payment" class="nowrap">{{ payment.amount | naira }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let payment"><app-status-chip [status]="payment.status" kind="payment"></app-status-chip></td>
+        </ng-container>
+        <ng-container matColumnDef="reference">
+          <th mat-header-cell *matHeaderCellDef>Paystack reference</th>
+          <td mat-cell *matCellDef="let payment">
+            @if (payment.externalRef) {
+              <app-copy-id [value]="payment.externalRef" label="Reference"></app-copy-id>
+            } @else {
+              <span class="muted small">None</span>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="dates">
+          <th mat-header-cell *matHeaderCellDef>Dates</th>
+          <td mat-cell *matCellDef="let payment" class="nowrap small">
+            <div>Created {{ payment.createdAt | date: 'd MMM y' }}</div>
+            @if (payment.paidAt) { <div class="cell-sub">Paid {{ payment.paidAt | date: 'd MMM y' }}</div> }
+            @if (payment.releasedAt) { <div class="cell-sub">Released {{ payment.releasedAt | date: 'd MMM y' }}</div> }
+            @if (payment.refundedAt) { <div class="cell-sub">Refunded {{ payment.refundedAt | date: 'd MMM y' }}</div> }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="paymentColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: paymentColumns"></tr>
+      </table>
+    </div>
+    @if (!rows.length && !error) {
+      <p class="empty-state">No payments match this filter.</p>
+    }
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="rows" class="data-table">
+        <ng-container matColumnDef="order">
+          <th mat-header-cell *matHeaderCellDef>Order</th>
+          <td mat-cell *matCellDef="let payment">
+            <a class="cell-main nowrap" [routerLink]="['/orders', payment.order.id]">{{ payment.order.orderNumber }}</a>
+            <div class="cell-sub nowrap">{{ payment.order.status | enumLabel }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="customer">
+          <th mat-header-cell *matHeaderCellDef>Customer</th>
+          <td mat-cell *matCellDef="let payment">
+            {{ payment.order.customer?.firstName }} {{ payment.order.customer?.lastName }}
+            <div class="cell-sub">{{ payment.order.customer?.email }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef>Owed</th>
+          <td mat-cell *matCellDef="let payment" class="nowrap cell-main">{{ payment.amount | naira }}</td>
+        </ng-container>
+        <ng-container matColumnDef="since">
+          <th mat-header-cell *matHeaderCellDef>Waiting since</th>
+          <td mat-cell *matCellDef="let payment" class="nowrap">{{ payment.updatedAt | date: 'd MMM y, HH:mm' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let payment">
+            <button mat-flat-button color="primary" type="button" [disabled]="!!refundingId" (click)="sendRefund(payment)">
+              <mat-icon>currency_exchange</mat-icon>
+              {{ refundingId === payment.id ? 'Sending...' : 'Send refund' }}
+            </button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="refundColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: refundColumns"></tr>
+      </table>
+    </div>
+    @if (!rows.length && !error) {
+      <p class="empty-state">No refunds are waiting. Every rejected, cancelled or returned order has been refunded.</p>
+    }
+  }
+
+  <mat-paginator
+    [length]="meta.total"
+    [pageIndex]="meta.page - 1"
+    [pageSize]="meta.limit"
+    [pageSizeOptions]="pageSizes"
+    (page)="onPage($event)"
+    showFirstLastButtons
+    aria-label="Payment pages"
+  ></mat-paginator>
 </div>
-
-<section class="stats" *ngIf="!isLoading && overview">
-  <app-stat-card title="Total Escrow" [value]="overview.totalEscrow | currency : 'NGN' : 'symbol' : '1.0-0'"></app-stat-card>
-  <app-stat-card title="Released" [value]="overview.totalReleased | currency : 'NGN' : 'symbol' : '1.0-0'"></app-stat-card>
-  <app-stat-card title="Refunded" [value]="overview.totalRefunded | currency : 'NGN' : 'symbol' : '1.0-0'"></app-stat-card>
-  <app-stat-card title="Pending Releases" [value]="overview.pendingReleaseCount"></app-stat-card>
-</section>
-
-<mat-card class="note">
-  Full payment transaction lists are not exposed yet. This panel reflects the admin overview endpoint.
-</mat-card>
