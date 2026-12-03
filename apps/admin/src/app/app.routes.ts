@@ -4,6 +4,7 @@ import { authGuard } from './core/guards/auth.guard';
 export const routes: Routes = [
 	{
 		path: 'login',
+		title: 'Sign in | Steeze Admin',
 		loadComponent: () =>
 			import('./features/auth/login/login.component').then(
 				(m) => m.LoginComponent,
@@ -20,6 +21,7 @@ export const routes: Routes = [
 		children: [
 			{
 				path: 'dashboard',
+				title: 'Dashboard | Steeze Admin',
 				loadComponent: () =>
 					import('./features/dashboard/dashboard.component').then(
 						(m) => m.DashboardComponent,
@@ -27,51 +29,66 @@ export const routes: Routes = [
 			},
 			{
 				path: 'orders',
+				title: 'Orders | Steeze Admin',
 				loadComponent: () =>
 					import('./features/orders/orders.component').then(
 						(m) => m.OrdersComponent,
 					),
 			},
 			{
-				path: 'users',
+				path: 'orders/:id',
+				title: 'Order | Steeze Admin',
 				loadComponent: () =>
-					import('./features/users/users.component').then(
-						(m) => m.UsersComponent,
-					),
-			},
-			{
-				path: 'designers',
-				loadComponent: () =>
-					import('./features/designers/designers.component').then(
-						(m) => m.DesignersComponent,
-					),
-			},
-			{
-				path: 'payments',
-				loadComponent: () =>
-					import('./features/payments/payments.component').then(
-						(m) => m.PaymentsComponent,
+					import('./features/orders/order-detail/order-detail.component').then(
+						(m) => m.OrderDetailComponent,
 					),
 			},
 			{
 				path: 'returns',
+				title: 'Returns | Steeze Admin',
 				loadComponent: () =>
 					import('./features/returns/returns.component').then(
 						(m) => m.ReturnsComponent,
 					),
 			},
 			{
-				path: 'settings',
+				path: 'payments',
+				title: 'Payments | Steeze Admin',
 				loadComponent: () =>
-					import('./features/settings/settings.component').then(
-						(m) => m.SettingsComponent,
+					import('./features/payments/payments.component').then(
+						(m) => m.PaymentsComponent,
+					),
+			},
+			{
+				path: 'designers',
+				title: 'Designers | Steeze Admin',
+				loadComponent: () =>
+					import('./features/designers/designers.component').then(
+						(m) => m.DesignersComponent,
+					),
+			},
+			{
+				path: 'users',
+				title: 'Users | Steeze Admin',
+				loadComponent: () =>
+					import('./features/users/users.component').then(
+						(m) => m.UsersComponent,
 					),
 			},
 			{
 				path: 'ratings',
+				title: 'Ratings | Steeze Admin',
 				loadComponent: () =>
 					import('./features/ratings/ratings.component').then(
 						(m) => m.RatingsComponent,
+					),
+			},
+			{
+				path: 'settings',
+				title: 'Settings | Steeze Admin',
+				loadComponent: () =>
+					import('./features/settings/settings.component').then(
+						(m) => m.SettingsComponent,
 					),
 			},
 			{ path: '', pathMatch: 'full', redirectTo: 'dashboard' },
