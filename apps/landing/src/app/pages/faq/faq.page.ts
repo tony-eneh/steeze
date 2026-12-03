@@ -26,11 +26,19 @@ export class FaqPage {
       items: [
         {
           q: 'When is the designer actually paid?',
-          a: 'Not when you pay. Steeze holds your payment in escrow and releases it to the designer only after you confirm the delivered order, or after the 2-day confirmation window closes.'
+          a: 'Not when you pay. Steeze holds your payment in escrow and releases it to the designer only after you confirm the delivered order, or once the 2-day window after delivery ends without a return request.'
         },
         {
           q: 'What happens if a designer rejects my order?',
           a: 'The order is cancelled and your payment is refunded in full. Nothing is deducted.'
+        },
+        {
+          q: 'Can I cancel an order?',
+          a: 'Yes, until the designer accepts it. If you have already paid, you are refunded in full. After the designer accepts, the order can no longer be cancelled, because they start work on a piece cut to your measurements.'
+        },
+        {
+          q: 'How do refunds reach me?',
+          a: 'Paystack returns the money to the card or account you paid with. Your bank may take a few working days to show it.'
         },
         {
           q: 'Which payment methods can I use?',
@@ -64,7 +72,7 @@ export class FaqPage {
       items: [
         {
           q: 'How long do I have to return something?',
-          a: '2 calendar days from delivery. After that the order auto-confirms and funds are released.'
+          a: '2 calendar days from delivery. Once that window ends without a return request, the order auto-confirms and the funds are released.'
         },
         {
           q: 'Do I have to arrange the return myself?',
@@ -106,7 +114,7 @@ export class FaqPage {
         },
         {
           q: 'When do I get paid?',
-          a: 'When the customer confirms the delivered order, or automatically once the 2-day window closes without a return request.'
+          a: 'When the customer confirms the delivered order, or automatically once the 2-day window after delivery ends without a return request.'
         },
         {
           q: 'Who pays for a return courier?',

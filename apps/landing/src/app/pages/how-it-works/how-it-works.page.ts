@@ -42,7 +42,7 @@ export class HowItWorksPage {
     {
       icon: 'check',
       title: 'Confirm or return',
-      text: 'You have 2 calendar days from delivery to confirm you are happy or request a return. Confirming releases the funds. If you do nothing, the order auto-confirms at the end of the window.'
+      text: 'You have 2 calendar days from delivery to confirm you are happy or request a return. Confirming releases the funds. If you do nothing, the order auto-confirms once the 2-day window ends.'
     },
     {
       icon: 'star',
