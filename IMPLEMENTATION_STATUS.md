@@ -1,79 +1,95 @@
 # Implementation Status
 
-Last reviewed: 12 August 2026.
+Last reviewed: 3 December 2026. Describes the code on `dev`; see "Not live
+yet" for what production is still running.
 
-## Phases 1–6 (API + Admin)
+## The order flow, end to end
 
-Complete. During this pass three defects were found that made the deployed API
-largely non-functional, and have been fixed:
+A customer can browse verified designers' work, order with fabric, size and
+add-ons, pay through Paystack into escrow, and confirm or return the order
+once delivered. The designer accepts, makes and readies it; Steeze ops move
+it through pickup, transit and delivery in the admin app; confirmation (or
+the daily auto-confirm) releases the designer's share. Rejected, cancelled
+and returned orders are refunded through Paystack, and designers withdraw
+their balance to a bank account the bank has confirmed. Both sides rate each
+other after confirmation. Every step notifies both parties (in app and email;
+push once Firebase is set up).
 
-- Every authenticated controller read the user id from `user.sub`, which does
-  not exist on the request user object. All authenticated routes returned 500s
-  in production. Controllers now use a typed `AuthenticatedUser`.
-- Notification endpoints read `@CurrentUser('sub')`, which resolved to
-  `undefined`. Prisma ignores undefined filters, so listing, counting and
-  mark-all-read ran unscoped across every user's notifications.
-- The container start command was configured in a way the platform exec'd as a
-  single binary name, so deploys exited 127.
+The API e2e suite walks this path against Postgres: order, pay (simulated),
+the designer and courier steps, confirm and escrow release, ratings and
+moderation, rejection with a queued refund, payouts, and the return path.
 
-Added in the same pass:
+## API (`apps/api`)
 
-- Password reset and email verification, with hashed single-use expiring tokens
-- SMTP email delivery, falling back to logging when SMTP is unconfigured
-- Media uploads (Cloudinary) and design image management
-- Helmet, two-tier rate limiting, raw-body Paystack signature verification
-- Liveness and readiness health endpoints
+- Auth: email and password, Google sign-in, refresh tokens revoked by a
+  version bump (password change or reset, sign out everywhere, deactivation,
+  deletion), password reset and email verification, change password, account
+  deletion that erases personal details and keeps order records.
+- Marketplace: designs with fabrics, add-ons and size pricing (drafts visible
+  to their designer), verified designers only in public listings, list
+  filters and search, Cloudinary uploads with cleanup.
+- Orders: server-side pricing (delivery fee from settings; commission on the
+  garment only), address snapshots, race-safe status changes, admin
+  overrides for either party.
+- Money: Paystack checkout, idempotent payment recording with an amount
+  check, webhooks verified with the secret key, refunds (queued for an admin
+  when Paystack cannot take them), payouts with admin approval or manual
+  "mark paid", designer balance and earnings.
+- Returns: request within the window, admin approval, courier dispatch, in
+  transit, completion with refund and an optional courier fee waiver.
+- Admin: dashboard with to-do counts, payments and refunds queue, payouts,
+  designer verification with notes, users, settings, rating moderation.
+- Public: settings (fees, window) and a contact form that emails support.
+- Ops: unhandled errors logged, email sends kept alive on Vercel, daily
+  auto-confirm cron, an uptime workflow every 30 minutes.
+- Tests: 76 unit tests, 19 e2e tests. CI runs lint, unit, client unit, e2e
+  and builds on `dev`, `main` and pull requests.
 
-## Phase 5 (Notifications)
+## Mobile (`apps/mobile`, Android 1.0.5 in code; 1.0.4 published)
 
-Complete. In-app notifications now fan out to push (FCM) and email. Device
-tokens are registered and unregistered through the API, and tokens FCM reports
-as unregistered are pruned. Both channels no-op when their credentials are
-absent.
+Every screen reads the API's real shapes. Sessions refresh silently and
+survive restarts. Customers: explore and search designs and designers, design
+detail with gallery, checkout, Paystack in an in-app browser with the
+`steeze://` return, order detail with cancel, timeline and price breakdown,
+returns, ratings, measurements linking (with an emailed code) and editing,
+addresses. Designers: dashboard, incoming orders with everything a tailor
+needs, a design editor with photos, fabrics, add-ons and sizes, shop profile
+and verification status, wallet with bank account and withdrawals. Everyone:
+notifications with badges, profile photo, change password, sign out
+everywhere, account deletion. 22 unit specs.
 
-## Phase 7 (Mobile)
+## Admin (`apps/admin`)
 
-All 23 feature pages now call the API; none render sample data.
+Silent token refresh; dashboard with commission, gross sales and to-do
+cards, a full status chart and "Run auto-confirm"; orders with search,
+filters and a detail page with courier steps and overrides; returns by state;
+payments and refunds due; payouts; designers (verify or decline with notes,
+all designs including drafts); users; ratings with moderation; settings
+including the delivery fee. Works on phones. 17 unit specs.
 
-- Customer path: explore with working filters, design detail with fabric, size
-  and add-on selection, checkout that creates a real order, Paystack handoff
-  and return verification, order confirm and return, ratings, notifications,
-  addresses, profile and measurement linking
-- Designer path: dashboard earnings, order list and the accept, reject, start
-  and ready transitions, design management with publish and delete, and a
-  design editor that uploads photos through the media endpoint
-- Push registration syncs the FCM token on sign-in and drops it on sign-out
-- The build was broken by Angular Material's SCSS theming under pnpm; it now
-  uses the prebuilt theme, matching the admin app
+## Landing (`apps/landing`)
 
-Wiring the pages surfaced two API defects, both fixed: every filter on
-`GET /designs` returned 400 because the filters were bound outside the
-validated DTO, and a designer had no endpoint returning their unpublished
-designs.
+Marketing pages with live fees from the API, featured designers, a contact
+form, FAQ and app structured data, privacy and terms naming the operator and
+processors (lawyer review pending), the pages emails and Paystack link to
+(reset password, verify email, payment return, order hand-off), a public
+delete-account page, Android App Links, a real 404, and the APK download
+with version, size, checksum and an install guide.
 
-Remaining: Capacitor native platforms are not added, so push cannot be
-exercised on a device. Fabric, add-on and size-pricing editors are not in the
-app yet, though the API supports them. In-app withdrawal has no endpoint. No
-mobile test coverage.
+## Not live yet
 
-## Phase 8 (Landing)
+Production still runs `main` at 3eda57d (the Google sign-in release).
+Deploying this needs:
+the new migration applied to Neon, `dev` merged to `main`, and a 1.0.5 APK
+built (JDK 21) and uploaded. See DEPLOYMENT.md's release checklist.
 
-Complete. All nine routes carry production copy, per-route SEO (title,
-description, canonical, Open Graph, Twitter), organisation structured data,
-`robots.txt` and a sitemap. Nine routes prerender.
+## Not built
 
-A production build previously shipped the development environment because
-`fileReplacements` was missing, so the deployed site pointed at a localhost API
-URL. Fixed.
-
-## Phase 9 (Polish, testing, deployment)
-
-- API e2e coverage of the full happy path and the return path ✅
-- Unit coverage of auth token flows and order pricing and commission ✅
-- CI: lint, unit, e2e against a Postgres service, per-app build matrix ✅
-- Security pass: helmet, rate limiting, webhook verification, CORS ✅
-- Deployment playbook ([DEPLOYMENT.md](./DEPLOYMENT.md)) ✅
-
-Remaining: no admin or mobile test coverage, and the API still carries lint
-warnings where third-party payloads (Paystack, Open Tailor, Prisma JSON
-columns) are untyped.
+- Disputes (the DISPUTED status is never set): needs a policy first.
+- Courier integration: pickup, transit and delivery are recorded by hand in
+  the admin app.
+- Reports beyond the dashboard; per-lifecycle email templates (one generic
+  template serves all notifications).
+- Mobile: onboarding slides, offline cache, iOS.
+- Needs accounts: Sentry, Redis-backed rate limiting, analytics, Firebase
+  push, Paystack keys, Cloudinary, the Open Tailor URL.
