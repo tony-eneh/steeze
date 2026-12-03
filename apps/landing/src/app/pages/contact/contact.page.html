@@ -10,7 +10,7 @@
 <section class="section">
   <div class="container-site">
     <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      @for (route of routes; track route.email) {
+      @for (route of routes; track route.title) {
         <article class="card flex flex-col">
           <span class="icon-tile"><app-icon [name]="route.icon" /></span>
           <h2 class="mt-5 !font-sans !text-base !font-semibold !tracking-normal">{{ route.title }}</h2>
