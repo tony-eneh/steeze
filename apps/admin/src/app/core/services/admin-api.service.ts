@@ -135,7 +135,7 @@ export class AdminApiService {
     });
   }
 
-  updateWithdrawal(withdrawalId: string, action: WithdrawalAction, notes?: string): Observable<Withdrawal> {
+  updateWithdrawal(withdrawalId: string, action: WithdrawalAction, notes?: string): Observable<Withdrawal | null> {
     return this.api.patchData(`payouts/withdrawals/${withdrawalId}/${action}`, withNote('notes', notes));
   }
 
