@@ -358,6 +358,39 @@ describe('Order lifecycle (e2e)', () => {
         .send({ score: 1 })
         .expect(400);
     });
+
+    it('lets an admin remove a rating and recalculates the average', async () => {
+      const designerRating = await prisma.rating.findFirstOrThrow({
+        where: { orderId, raterId: customerId },
+      });
+      expect(
+        (
+          await prisma.designerProfile.findUniqueOrThrow({
+            where: { userId: designerId },
+          })
+        ).averageRating,
+      ).toBe(5);
+
+      await api().get('/api/v1/ratings').set(auth(customerToken)).expect(403);
+      const all = await api()
+        .get('/api/v1/ratings')
+        .set(auth(adminToken))
+        .expect(200);
+      expect(all.body.data.map((r: { id: string }) => r.id)).toContain(
+        designerRating.id,
+      );
+
+      await api()
+        .delete(`/api/v1/ratings/${designerRating.id}`)
+        .set(auth(adminToken))
+        .send({ reason: 'Test removal' })
+        .expect(200);
+
+      const profile = await prisma.designerProfile.findUniqueOrThrow({
+        where: { userId: designerId },
+      });
+      expect(profile.averageRating).toBe(0);
+    });
   });
 
   describe('rejection', () => {

@@ -8,7 +8,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRatingDto } from './dto/create-rating.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, Prisma } from '@prisma/client';
+import { ListAllRatingsDto } from './dto/moderate-rating.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
@@ -257,13 +258,9 @@ export class RatingsService {
       select: { score: true },
     });
 
-    if (ratings.length === 0) {
-      return;
-    }
-
-    // Calculate average
+    // No ratings left (e.g. the only one was removed): back to unrated.
     const totalScore = ratings.reduce((sum, r) => sum + r.score, 0);
-    const averageRating = totalScore / ratings.length;
+    const averageRating = ratings.length ? totalScore / ratings.length : 0;
 
     // Update designer profile
     await this.prisma.designerProfile.update({
@@ -272,6 +269,84 @@ export class RatingsService {
         averageRating: parseFloat(averageRating.toFixed(2)),
       },
     });
+  }
+
+  /**
+   * Every rating on the platform, newest first, for moderation.
+   */
+  async listAll(query: ListAllRatingsDto) {
+    const { page = 1, limit = 20, maxScore, search } = query;
+    const where: Prisma.RatingWhereInput = {};
+    if (maxScore) {
+      where.score = { lte: maxScore };
+    }
+    if (search) {
+      where.comment = { contains: search, mode: 'insensitive' };
+    }
+
+    const person = {
+      select: { id: true, firstName: true, lastName: true, role: true },
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.rating.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          rater: person,
+          ratee: person,
+          order: { select: { id: true, orderNumber: true } },
+        },
+      }),
+      this.prisma.rating.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  /**
+   * Remove an abusive or fake rating. The designer's average is
+   * recalculated and the author is told why.
+   */
+  async remove(ratingId: string, adminId: string, reason?: string) {
+    const rating = await this.prisma.rating.findUnique({
+      where: { id: ratingId },
+      include: {
+        order: { select: { id: true, orderNumber: true } },
+        ratee: { select: { designerProfile: { select: { id: true } } } },
+      },
+    });
+
+    if (!rating) {
+      throw new NotFoundException('Rating not found');
+    }
+
+    await this.prisma.rating.delete({ where: { id: ratingId } });
+
+    if (rating.ratee.designerProfile) {
+      await this.updateDesignerAverageRating(rating.ratee.designerProfile.id);
+    }
+
+    this.logger.log(
+      `Rating ${ratingId} on order ${rating.order.orderNumber} removed by ${adminId}${reason ? `: ${reason}` : ''}`,
+    );
+
+    try {
+      await this.notificationsService.notifySystem(
+        rating.raterId,
+        'Your review was removed',
+        `Your review on order ${rating.order.orderNumber} was removed by Steeze.${reason ? ` ${reason}` : ''}`,
+        { orderId: rating.order.id },
+      );
+    } catch (error) {
+      this.logger.warn(`Review removal notification failed: ${error}`);
+    }
+
+    return { success: true, message: 'Rating removed' };
   }
 
   /**
