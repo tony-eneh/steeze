@@ -7,6 +7,7 @@ import * as bcrypt from 'bcrypt';
 import { OrderStatus, WithdrawalStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { designerBalance } from '../payments/escrow';
+import { publicIdFromUrl } from '../media/media.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { CreateAddressDto } from './dto/create-address.dto';
@@ -101,7 +102,17 @@ export class UsersService {
     }
   }
 
-  async updateAvatar(userId: string, avatarUrl: string) {
+  /**
+   * Set (or clear, with null) the profile photo. Only images uploaded
+   * through POST /media/upload are accepted.
+   */
+  async updateAvatar(userId: string, avatarUrl: string | null) {
+    if (avatarUrl !== null && !publicIdFromUrl(avatarUrl)) {
+      throw new BadRequestException(
+        'Upload the photo with /media/upload first',
+      );
+    }
+
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: { avatarUrl },

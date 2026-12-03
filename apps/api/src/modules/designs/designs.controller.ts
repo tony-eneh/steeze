@@ -24,6 +24,11 @@ import { CreateAddOnDto } from './dto/create-addon.dto';
 import { CreateSizePricingDto } from './dto/create-size-pricing.dto';
 import { AddDesignImageDto } from './dto/add-design-image.dto';
 import { ListDesignsDto } from './dto/list-designs.dto';
+import {
+  UpdateAddOnDto,
+  UpdateFabricOptionDto,
+  UpdateSizePricingDto,
+} from './dto/update-options.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -252,7 +257,7 @@ export class DesignsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Param('fabricId') fabricId: string,
-    @Body() updateDto: Partial<CreateFabricOptionDto>,
+    @Body() updateDto: UpdateFabricOptionDto,
   ) {
     const fabric = await this.designsService.updateFabricOption(
       user.id,
@@ -315,7 +320,7 @@ export class DesignsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Param('addonId') addonId: string,
-    @Body() updateDto: Partial<CreateAddOnDto>,
+    @Body() updateDto: UpdateAddOnDto,
   ) {
     const addOn = await this.designsService.updateAddOn(
       user.id,
@@ -378,7 +383,7 @@ export class DesignsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Param('pricingId') pricingId: string,
-    @Body() updateDto: Partial<CreateSizePricingDto>,
+    @Body() updateDto: UpdateSizePricingDto,
   ) {
     const sizePricing = await this.designsService.updateSizePricing(
       user.id,

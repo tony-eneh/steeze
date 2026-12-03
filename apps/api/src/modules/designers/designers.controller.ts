@@ -127,6 +127,7 @@ export class DesignersController {
       user.id,
       query,
       query.status,
+      query.search,
     );
     return {
       success: true,

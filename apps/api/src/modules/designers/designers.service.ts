@@ -237,6 +237,7 @@ export class DesignersService {
     userId: string,
     paginationDto: PaginationDto,
     status?: string,
+    search?: string,
   ) {
     const { page = 1, limit = 20 } = paginationDto;
     const skip = (page - 1) * limit;
@@ -251,12 +252,16 @@ export class DesignersService {
       throw new BadRequestException('Designer profile not found');
     }
 
-    const where: any = {
+    const where: Prisma.OrderWhereInput = {
       designerId: user.designerProfile.id,
     };
 
     if (status) {
-      where.status = status;
+      where.status = status as Prisma.OrderWhereInput['status'];
+    }
+
+    if (search) {
+      where.orderNumber = { contains: search.trim(), mode: 'insensitive' };
     }
 
     const [orders, total] = await Promise.all([

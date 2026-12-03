@@ -158,9 +158,10 @@ export class DesignsService {
   }
 
   /**
-   * Everything the signed-in designer owns, including unpublished and
-   * deactivated designs. The public listings force isPublished, so a designer
-   * has no other way to see work in progress.
+   * Everything the signed-in designer owns, including unpublished drafts but
+   * not designs they deleted (deleting sets isActive false). The public
+   * listings force isPublished, so a designer has no other way to see work
+   * in progress.
    */
   async findMine(userId: string, paginationDto: PaginationDto) {
     const { page = 1, limit = 20 } = paginationDto;
@@ -175,7 +176,8 @@ export class DesignsService {
       throw new ForbiddenException('Not a designer');
     }
 
-    const where = { designerId: user.designerProfile.id };
+    // Deleted designs are soft-deleted (isActive false) and stay hidden.
+    const where = { designerId: user.designerProfile.id, isActive: true };
 
     const [designs, total] = await Promise.all([
       this.prisma.design.findMany({
