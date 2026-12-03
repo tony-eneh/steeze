@@ -248,7 +248,8 @@ describe('Order lifecycle (e2e)', () => {
         .expect(201);
 
       expect(Number(created.body.data.totalPrice)).toBe(47500);
-      expect(Number(created.body.data.platformCommission)).toBe(4750);
+      // Commission is on the garment only: 10% of 45000
+      expect(Number(created.body.data.platformCommission)).toBe(4500);
       expect(created.body.data.status).toBe('PENDING_PAYMENT');
 
       await prisma.order.delete({ where: { id: created.body.data.id } });
@@ -310,8 +311,8 @@ describe('Order lifecycle (e2e)', () => {
         },
       });
 
-      // 47500 total less 4750 commission.
-      expect(Number(designerCredit?.amount)).toBe(42750);
+      // 47500 total less 4500 commission and the 2500 delivery fee.
+      expect(Number(designerCredit?.amount)).toBe(40500);
     });
 
     it('refuses a second confirmation', async () => {
@@ -328,8 +329,8 @@ describe('Order lifecycle (e2e)', () => {
         .set(auth(designerToken))
         .expect(200);
 
-      expect(earnings.body.data.totalEarnings).toBe(42750);
-      expect(earnings.body.data.availableBalance).toBe(42750);
+      expect(earnings.body.data.totalEarnings).toBe(40500);
+      expect(earnings.body.data.availableBalance).toBe(40500);
       expect(earnings.body.data.totalCompletedOrders).toBe(1);
     });
 
@@ -413,7 +414,7 @@ describe('Order lifecycle (e2e)', () => {
         .get('/api/v1/payouts/balance')
         .set(auth(designerToken))
         .expect(200);
-      expect(balance.body.data.availableBalance).toBe(2750);
+      expect(balance.body.data.availableBalance).toBe(500);
 
       const paid = await api()
         .patch(

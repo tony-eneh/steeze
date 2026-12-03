@@ -7,7 +7,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateDesignerProfileDto } from './dto/update-designer-profile.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
-import { designerBalance } from '../payments/escrow';
+import { designerBalance, designerShare } from '../payments/escrow';
 
 /** Public pages only show designers an admin has verified and who are active. */
 const PUBLICLY_VISIBLE = { isVerified: true, user: { isActive: true } };
@@ -337,12 +337,12 @@ export class DesignersService {
       select: {
         totalPrice: true,
         platformCommission: true,
+        deliveryFee: true,
       },
     });
 
     const pendingEarnings = pendingOrders.reduce(
-      (sum, order) =>
-        sum + (Number(order.totalPrice) - Number(order.platformCommission)),
+      (sum, order) => sum + designerShare(order),
       0,
     );
 

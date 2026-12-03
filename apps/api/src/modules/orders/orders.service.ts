@@ -151,8 +151,10 @@ export class OrdersService {
       sizePriceAdjustment +
       addOnsTotal +
       deliveryFee;
+    // Commission is taken on the garment. The delivery fee pays the courier,
+    // so it is neither commissioned nor passed on to the designer.
     const platformCommission =
-      Math.round(totalPrice * commissionPercentage) / 100;
+      Math.round((totalPrice - deliveryFee) * commissionPercentage) / 100;
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
