@@ -405,6 +405,16 @@ export class DesignEditorPage implements OnInit {
     );
   }
 
+  toggleAddOn(addOn: DesignAddOn, isAvailable: boolean): void {
+    if (addOn.isAvailable === isAvailable) {
+      return;
+    }
+    this.mutate(
+      this.designerService.updateAddOn(this.designId, addOn.id, { isAvailable }),
+      isAvailable ? `${addOn.name} is available again.` : `${addOn.name} turned off.`
+    );
+  }
+
   async removeAddOn(addOn: DesignAddOn): Promise<void> {
     if (await this.confirm(`Delete ${addOn.name}? If it has been ordered, it is turned off instead.`)) {
       this.mutate(this.designerService.removeAddOn(this.designId, addOn.id));

@@ -103,11 +103,11 @@ export interface FabricPayload {
   isAvailable?: boolean;
 }
 
-/** The API's add-on DTO has no availability flag; DELETE turns one off. */
 export interface AddOnPayload {
   name: string;
   description?: string;
   price: number;
+  isAvailable?: boolean;
 }
 
 export interface SizePricingPayload {
