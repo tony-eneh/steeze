@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { APP_RELEASE, APP_RELEASE_SIZE } from '../../core/app-release';
 import { SeoService } from '../../core/seo.service';
 import { SettingsService } from '../../core/settings.service';
 import { AppDownloadComponent } from '../../components/app-download.component';
@@ -58,7 +59,24 @@ export class HomePage {
       title: 'Bespoke fashion, made for you | Steeze',
       description:
         'Order custom clothing from trusted designers. Choose your fabric and finish, send measurements once, and pay into escrow that only releases when you confirm delivery.',
-      path: ''
+      path: '',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: 'Steeze',
+        description:
+          'Order made-to-measure clothing from verified designers, pay into escrow and confirm delivery before the designer is paid.',
+        operatingSystem: 'Android',
+        applicationCategory: 'ShoppingApplication',
+        softwareVersion: APP_RELEASE.version,
+        fileSize: APP_RELEASE_SIZE,
+        dateModified: APP_RELEASE.publishedOn,
+        downloadUrl: APP_RELEASE.url,
+        url: seo.url(''),
+        image: seo.url('/assets/brand/icon-512.png'),
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'NGN' },
+        publisher: { '@id': seo.url('/#organization') }
+      }
     });
   }
 }
