@@ -126,3 +126,32 @@ export function measurementLinkCodeEmail(options: {
     }),
   };
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function contactMessageEmail(options: {
+  platformName: string;
+  name: string;
+  email: string;
+  topic: string;
+  message: string;
+}): { subject: string; html: string } {
+  const name = escapeHtml(options.name);
+  return {
+    subject: `[${options.platformName} contact] ${options.topic}: ${options.name}`,
+    html: layout({
+      platformName: options.platformName,
+      heading: `New message: ${escapeHtml(options.topic)}`,
+      body: `<p><strong>${name}</strong> &lt;${escapeHtml(options.email)}&gt; wrote:</p>
+             <p style="white-space:pre-wrap;">${escapeHtml(options.message)}</p>`,
+      footnote: 'Sent from the contact form. Reply to this email to answer.',
+    }),
+  };
+}
