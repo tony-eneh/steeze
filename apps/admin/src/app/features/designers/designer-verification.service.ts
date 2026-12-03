@@ -32,7 +32,7 @@ export class DesignerVerificationService {
           title: designer.isVerified ? `Revoke verification for ${designer.businessName}?` : `Decline ${designer.businessName}?`,
           message: designer.isVerified
             ? 'Their designs stop showing to customers until they are verified again. They are notified with your reason.'
-            : 'They stay unverified. Your reason is shown on their shop profile in the app so they know what to fix.',
+            : 'They stay unverified and are notified with your reason, which also shows on their shop profile so they know what to fix.',
           confirmText: designer.isVerified ? 'Revoke verification' : 'Decline',
           confirmColor: 'warn' as const,
           noteLabel: 'Reason, shown to the designer',

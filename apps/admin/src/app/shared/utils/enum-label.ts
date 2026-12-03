@@ -36,6 +36,10 @@ const LABELS: Record<string, string> = {
   ACTIVE: 'Active',
   INACTIVE: 'Deactivated',
   DELETED: 'Deleted',
+  // Designs
+  PUBLISHED: 'Published',
+  DRAFT: 'Draft',
+  DESIGN_INACTIVE: 'Inactive',
   // Roles
   CUSTOMER: 'Customer',
   DESIGNER: 'Designer',
@@ -109,6 +113,9 @@ const KIND_TONES: Record<StatusKind, Record<string, StatusTone>> = {
     ACTIVE: 'success',
     INACTIVE: 'danger',
     DELETED: 'neutral',
+    PUBLISHED: 'success',
+    DRAFT: 'warning',
+    DESIGN_INACTIVE: 'neutral',
     ADMIN: 'progress',
     DESIGNER: 'info',
     CUSTOMER: 'neutral'

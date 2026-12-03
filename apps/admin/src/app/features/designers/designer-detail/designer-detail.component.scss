@@ -14,25 +14,13 @@
   white-space: pre-line;
 }
 
-.address,
-.order-line {
-  margin: 0 0 0.75rem;
-}
-
-.order-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .designs-panel {
   margin-top: 1.25rem;
 }
 
 .designs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -55,10 +43,15 @@
     color: var(--stz-ink-500);
   }
 
+  &.dimmed img {
+    opacity: 0.7;
+  }
+
   figcaption {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    align-items: flex-start;
+    gap: 0.2rem;
     margin-top: 0.5rem;
   }
 }

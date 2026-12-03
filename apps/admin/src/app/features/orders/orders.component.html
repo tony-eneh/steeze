@@ -28,6 +28,16 @@
   </mat-form-field>
 </div>
 
+@if (designerId || customerId) {
+  <div class="person-filter">
+    <a class="status-pill" data-tone="info" [routerLink]="personLink">{{ personFilterLabel }}</a>
+    <button mat-button type="button" (click)="clearPersonFilter()">
+      <mat-icon>close</mat-icon>
+      Show everyone's orders
+    </button>
+  </div>
+}
+
 @if (error) {
   <div class="error-state" role="alert">
     <span>{{ error }}</span>

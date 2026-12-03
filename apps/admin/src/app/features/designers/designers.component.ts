@@ -80,7 +80,7 @@ export class DesignersComponent implements OnInit {
   }
 
   open(designer: DesignerSummary): void {
-    this.router.navigate(['/designers', designer.user.id]);
+    this.router.navigate(['/designers', designer.id]);
   }
 
   decide(designer: DesignerSummary, verify: boolean): void {

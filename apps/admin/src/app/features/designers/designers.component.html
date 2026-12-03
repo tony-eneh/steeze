@@ -43,7 +43,7 @@
         <ng-container matColumnDef="business">
           <th mat-header-cell *matHeaderCellDef>Business</th>
           <td mat-cell *matCellDef="let designer">
-            <a class="cell-main" [routerLink]="['/designers', designer.user.id]" (click)="$event.stopPropagation()">{{ designer.businessName }}</a>
+            <a class="cell-main" [routerLink]="['/designers', designer.id]" (click)="$event.stopPropagation()">{{ designer.businessName }}</a>
             <div class="cell-sub nowrap">Joined {{ designer.createdAt | date: 'd MMM y' }}</div>
           </td>
         </ng-container>

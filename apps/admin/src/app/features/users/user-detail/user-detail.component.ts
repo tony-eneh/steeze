@@ -1,56 +1,41 @@
 import { Component, DestroyRef, OnInit } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { DesignSummary, PaginationMeta, UserDetail } from '../../../core/models/api.types';
+import { UserDetail } from '../../../core/models/api.types';
 import { StatusChipComponent } from '../../../shared/components/status-chip/status-chip.component';
 import { CopyIdComponent } from '../../../shared/components/copy-id/copy-id.component';
-import { NairaPipe } from '../../../shared/pipes/naira.pipe';
 import { readApiError } from '../../../shared/utils/api-error';
-import { DesignerVerificationService } from '../../designers/designer-verification.service';
+import { PersonOrdersComponent } from '../../orders/person-orders/person-orders.component';
 import { UserStatusService } from '../user-status.service';
 
-/**
- * One person: account, addresses and recent orders, plus the shop profile,
- * verification and published designs when they are a designer. Served at
- * /users/:userId and /designers/:userId.
- */
+/** One account: details, addresses and the orders they placed. Designers link on to their shop page. */
 @Component({
   selector: 'app-user-detail',
   standalone: true,
   imports: [
     DatePipe,
-    DecimalPipe,
     RouterLink,
     MatButtonModule,
     MatIconModule,
-    MatPaginatorModule,
     MatProgressSpinnerModule,
     StatusChipComponent,
     CopyIdComponent,
-    NairaPipe
+    PersonOrdersComponent
   ],
-  templateUrl: './user-detail.component.html',
-  styleUrl: './user-detail.component.scss'
+  templateUrl: './user-detail.component.html'
 })
 export class UserDetailComponent implements OnInit {
   user?: UserDetail;
   isLoading = true;
   error = '';
   busy = false;
-  fromDesigners = false;
-
-  designs: DesignSummary[] = [];
-  designsMeta: PaginationMeta = { page: 1, limit: 12, total: 0, totalPages: 0 };
-  designsLoading = false;
-  designsError = '';
 
   private userId = '';
 
@@ -59,7 +44,6 @@ export class UserDetailComponent implements OnInit {
     private adminApi: AdminApiService,
     private authService: AuthService,
     private userStatus: UserStatusService,
-    private verification: DesignerVerificationService,
     private title: Title,
     private destroyRef: DestroyRef
   ) {}
@@ -74,11 +58,9 @@ export class UserDetailComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.fromDesigners = this.route.snapshot.routeConfig?.path?.startsWith('designers') ?? false;
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       this.userId = params.get('userId') ?? '';
       this.user = undefined;
-      this.designs = [];
       this.load();
     });
   }
@@ -90,11 +72,7 @@ export class UserDetailComponent implements OnInit {
       next: (user) => {
         this.user = user;
         this.isLoading = false;
-        const profile = user.designerProfile;
-        this.title.setTitle(`${profile?.businessName ?? `${user.firstName} ${user.lastName}`} | Steeze Admin`);
-        if (profile?.isVerified) {
-          this.loadDesigns(1);
-        }
+        this.title.setTitle(`${user.firstName} ${user.lastName} | Steeze Admin`);
       },
       error: (error) => {
         this.error = readApiError(error, 'Could not load this user.');
@@ -110,48 +88,8 @@ export class UserDetailComponent implements OnInit {
     }
     this.busy = true;
     this.userStatus.toggle(user).subscribe({
-      next: (updated) => (this.user = user && { ...user, isActive: updated.isActive }),
+      next: (updated) => (this.user = { ...user, isActive: updated.isActive }),
       complete: () => (this.busy = false)
-    });
-  }
-
-  decide(verify: boolean): void {
-    const profile = this.user?.designerProfile;
-    if (!profile || this.busy) {
-      return;
-    }
-    this.busy = true;
-    this.verification.decide(profile, verify).subscribe({
-      next: () => this.load(),
-      complete: () => (this.busy = false)
-    });
-  }
-
-  onDesignsPage(event: PageEvent): void {
-    this.loadDesigns(event.pageIndex + 1);
-  }
-
-  maskAccount(accountNumber?: string | null): string {
-    return accountNumber ? `******${accountNumber.slice(-4)}` : '';
-  }
-
-  private loadDesigns(page: number): void {
-    const profile = this.user?.designerProfile;
-    if (!profile) {
-      return;
-    }
-    this.designsLoading = true;
-    this.designsError = '';
-    this.adminApi.listDesignerDesigns(profile.id, { page, limit: 12 }).subscribe({
-      next: (response) => {
-        this.designs = response.data;
-        this.designsMeta = response.meta;
-        this.designsLoading = false;
-      },
-      error: (error) => {
-        this.designsError = readApiError(error, 'Could not load designs.');
-        this.designsLoading = false;
-      }
     });
   }
 }

@@ -34,6 +34,24 @@ describe('AdminApiService', () => {
     expect(result).toEqual({ data: [{ id: 'o1' }], meta });
   });
 
+  it('narrows orders to one designer or customer', () => {
+    service.listOrders({ designerId: 'd1', limit: 8 }).subscribe();
+    const call = backend.expectOne((req) => req.url === `${api}/orders`);
+    expect(call.request.params.get('designerId')).toBe('d1');
+    expect(call.request.params.has('customerId')).toBeFalse();
+    expect(call.request.params.get('limit')).toBe('8');
+    call.flush({ success: true, data: [], meta });
+  });
+
+  it('reads one designer from the nested admin envelope', () => {
+    let designer: unknown;
+    service.getDesigner('d1').subscribe((d) => (designer = d));
+    backend
+      .expectOne(`${api}/admin/designers/d1`)
+      .flush({ success: true, data: { id: 'd1', designs: [], accountNumberMasked: '••••6789' } });
+    expect(designer).toEqual({ id: 'd1', designs: [], accountNumberMasked: '••••6789' });
+  });
+
   it('leaves empty filters out of the query', () => {
     service.listReturns({ status: '' }).subscribe();
     const call = backend.expectOne((req) => req.url === `${api}/returns`);
