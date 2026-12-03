@@ -146,7 +146,8 @@ export class SiteShellComponent {
         { path: '/about', label: 'About' },
         { path: '/contact', label: 'Contact' },
         { path: '/terms', label: 'Terms' },
-        { path: '/privacy', label: 'Privacy' }
+        { path: '/privacy', label: 'Privacy' },
+        { path: '/delete-account', label: 'Delete your account' }
       ]
     }
   ];
