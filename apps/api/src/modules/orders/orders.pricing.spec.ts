@@ -1,10 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OpenTailorService } from '../measurements/open-tailor.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
+import { RefundsService } from '../payments/refunds.service';
 
 /**
  * Covers the money math on order creation: what the customer is charged and
@@ -13,6 +14,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 describe('OrdersService - price calculation', () => {
   let service: OrdersService;
   let createdOrderData: any;
+  let settings: Record<string, string>;
 
   const design = {
     id: 'design-1',
@@ -22,7 +24,7 @@ describe('OrdersService - price calculation', () => {
     isPublished: true,
     isActive: true,
     estimatedDays: 7,
-    designer: { id: 'designer-1' },
+    designer: { id: 'designer-1', isVerified: true, user: { isActive: true } },
     fabricOptions: [
       { id: 'fabric-1', priceAdjustment: 5000, isAvailable: true },
       { id: 'fabric-unavailable', priceAdjustment: 1000, isAvailable: false },
@@ -32,7 +34,19 @@ describe('OrdersService - price calculation', () => {
       { id: 'addon-2', price: 1500, isAvailable: true },
       { id: 'addon-off', price: 900, isAvailable: false },
     ],
-    sizePricings: [{ sizeLabel: 'XL', priceAdjustment: 2000 }],
+    sizePricings: [] as { sizeLabel: string; priceAdjustment: number }[],
+  };
+
+  const address = {
+    id: 'address-1',
+    label: 'Home',
+    street: '1 Allen Avenue',
+    city: 'Ikeja',
+    state: 'Lagos',
+    country: 'Nigeria',
+    postalCode: null,
+    latitude: null,
+    longitude: null,
   };
 
   const prismaMock: any = {
@@ -47,23 +61,29 @@ describe('OrdersService - price calculation', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     createdOrderData = undefined;
+    settings = { commission_percentage: '10', delivery_fee: '0' };
 
     prismaMock.design.findUnique.mockResolvedValue(design);
-    prismaMock.address.findFirst.mockResolvedValue({ id: 'address-1' });
+    prismaMock.address.findFirst.mockResolvedValue(address);
     prismaMock.user.findUnique.mockResolvedValue({
       id: 'customer-1',
+      role: 'CUSTOMER',
       openTailorEmail: null,
     });
     prismaMock.order.count.mockResolvedValue(0);
     // create() re-reads the order through findOne before returning it.
     prismaMock.order.findUnique.mockImplementation(async () => ({
       id: 'order-1',
+      customerId: 'customer-1',
+      designer: { userId: 'designer-user-1' },
       ...createdOrderData,
     }));
-    prismaMock.platformSetting.findUnique.mockResolvedValue({
-      key: 'commission_percentage',
-      value: '10',
-    });
+    prismaMock.platformSetting.findUnique.mockImplementation(
+      async ({ where }: any) =>
+        where.key in settings
+          ? { key: where.key, value: settings[where.key] }
+          : null,
+    );
 
     // Capture what the service would persist without needing a database.
     prismaMock.$transaction.mockImplementation(async (callback: any) => {
@@ -73,8 +93,6 @@ describe('OrdersService - price calculation', () => {
             createdOrderData = data;
             return { id: 'order-1', ...data };
           }),
-          findUnique: jest.fn(async () => ({ id: 'order-1' })),
-          update: jest.fn(async () => ({ id: 'order-1' })),
         },
         orderAddOnSelection: { createMany: jest.fn() },
         orderFabricSelection: { create: jest.fn() },
@@ -86,8 +104,8 @@ describe('OrdersService - price calculation', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OrdersService,
+        SettingsService,
         { provide: PrismaService, useValue: prismaMock },
-        { provide: ConfigService, useValue: { get: jest.fn() } },
         {
           provide: OpenTailorService,
           useValue: { getMeasurementsByEmail: jest.fn() },
@@ -96,6 +114,7 @@ describe('OrdersService - price calculation', () => {
           provide: NotificationsService,
           useValue: { notifyOrderUpdate: jest.fn(), create: jest.fn() },
         },
+        { provide: RefundsService, useValue: { refundOrder: jest.fn() } },
       ],
     }).compile();
 
@@ -113,13 +132,18 @@ describe('OrdersService - price calculation', () => {
     expect(Number(createdOrderData.totalPrice)).toBe(45000);
   });
 
-  it('adds fabric, size, add-ons and delivery into the total', async () => {
+  it('adds fabric, size, add-ons and the platform delivery fee into the total', async () => {
+    settings.delivery_fee = '2500';
+    prismaMock.design.findUnique.mockResolvedValue({
+      ...design,
+      sizePricings: [{ sizeLabel: 'XL', priceAdjustment: 2000 }],
+    });
+
     await service.create('customer-1', {
       ...baseDto,
       fabricOptionId: 'fabric-1',
       sizeLabel: 'XL',
       addOnIds: [{ addOnId: 'addon-1' }, { addOnId: 'addon-2' }],
-      deliveryFee: 2500,
     });
 
     // 45000 base + 5000 fabric + 2000 size + 4500 add-ons + 2500 delivery
@@ -130,18 +154,24 @@ describe('OrdersService - price calculation', () => {
     expect(Number(createdOrderData.deliveryFee)).toBe(2500);
   });
 
+  it('ignores a delivery fee sent by the client', async () => {
+    await service.create('customer-1', { ...baseDto, deliveryFee: 0.01 });
+
+    expect(Number(createdOrderData.deliveryFee)).toBe(0);
+    expect(Number(createdOrderData.totalPrice)).toBe(45000);
+  });
+
   it('takes commission at the configured percentage of the total', async () => {
-    await service.create('customer-1', { ...baseDto, deliveryFee: 5000 });
+    settings.delivery_fee = '5000';
+
+    await service.create('customer-1', { ...baseDto });
 
     expect(Number(createdOrderData.totalPrice)).toBe(50000);
     expect(Number(createdOrderData.platformCommission)).toBe(5000);
   });
 
   it('honours a commission percentage changed by an admin', async () => {
-    prismaMock.platformSetting.findUnique.mockResolvedValue({
-      key: 'commission_percentage',
-      value: '15',
-    });
+    settings.commission_percentage = '15';
 
     await service.create('customer-1', { ...baseDto });
 
@@ -149,18 +179,41 @@ describe('OrdersService - price calculation', () => {
   });
 
   it('falls back to 10% when the setting is missing', async () => {
-    prismaMock.platformSetting.findUnique.mockResolvedValue(null);
+    delete settings.commission_percentage;
 
     await service.create('customer-1', { ...baseDto });
 
     expect(Number(createdOrderData.platformCommission)).toBe(4500);
   });
 
-  it('ignores an unknown size rather than guessing a price', async () => {
-    await service.create('customer-1', { ...baseDto, sizeLabel: 'XXXL' });
+  it('requires one of the priced sizes when the designer prices by size', async () => {
+    prismaMock.design.findUnique.mockResolvedValue({
+      ...design,
+      sizePricings: [{ sizeLabel: 'XL', priceAdjustment: 2000 }],
+    });
 
+    await expect(
+      service.create('customer-1', { ...baseDto, sizeLabel: 'XXXL' }),
+    ).rejects.toThrow('Choose a size: XL');
+    await expect(service.create('customer-1', { ...baseDto })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('accepts any size label when the design has no size pricing', async () => {
+    await service.create('customer-1', { ...baseDto, sizeLabel: 'Custom' });
+
+    expect(createdOrderData.sizeLabel).toBe('Custom');
     expect(Number(createdOrderData.sizePriceAdjustment)).toBe(0);
-    expect(Number(createdOrderData.totalPrice)).toBe(45000);
+  });
+
+  it('rejects the same add-on chosen twice', async () => {
+    await expect(
+      service.create('customer-1', {
+        ...baseDto,
+        addOnIds: [{ addOnId: 'addon-1' }, { addOnId: 'addon-1' }],
+      }),
+    ).rejects.toThrow('Each add-on can only be chosen once');
   });
 
   it('rejects a fabric option the designer has turned off', async () => {
@@ -198,6 +251,27 @@ describe('OrdersService - price calculation', () => {
     await expect(service.create('customer-1', { ...baseDto })).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('rejects a design whose designer is not verified', async () => {
+    prismaMock.design.findUnique.mockResolvedValue({
+      ...design,
+      designer: { ...design.designer, isVerified: false },
+    });
+
+    await expect(service.create('customer-1', { ...baseDto })).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('snapshots the delivery address onto the order', async () => {
+    await service.create('customer-1', { ...baseDto });
+
+    expect(createdOrderData.deliveryAddressSnapshot).toMatchObject({
+      street: '1 Allen Avenue',
+      city: 'Ikeja',
+      state: 'Lagos',
+    });
   });
 
   it('opens the order awaiting payment', async () => {

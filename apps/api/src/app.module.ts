@@ -19,6 +19,7 @@ import { ReturnsModule } from './modules/returns/returns.module';
 import { RatingsModule } from './modules/ratings/ratings.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { configValidationSchema } from './config/env.validation';
 
 @Module({
@@ -32,6 +33,7 @@ import { configValidationSchema } from './config/env.validation';
       { name: 'medium', ttl: 60_000, limit: 120 },
     ]),
     PrismaModule,
+    SettingsModule,
     MailModule,
     HealthModule,
     AuthModule,

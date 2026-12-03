@@ -13,12 +13,11 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
-import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ListOrdersDto } from './dto/list-orders.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -53,21 +52,12 @@ export class OrdersController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List own orders (customer or designer)' })
-  @ApiQuery({ name: 'page', required: false })
-  @ApiQuery({ name: 'limit', required: false })
-  @ApiQuery({ name: 'status', required: false })
   @ApiResponse({ status: 200, description: 'Orders retrieved' })
   async findAll(
     @CurrentUser() user: AuthenticatedUser,
-    @Query() paginationDto: PaginationDto,
-    @Query('status') status?: string,
+    @Query() query: ListOrdersDto,
   ) {
-    const result = await this.ordersService.findAll(
-      user.id,
-      user.role,
-      paginationDto,
-      status,
-    );
+    const result = await this.ordersService.findAll(user.id, user.role, query);
     return {
       success: true,
       ...result,
@@ -94,16 +84,16 @@ export class OrdersController {
 
   @Patch(':id/accept')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.DESIGNER)
+  @Roles(UserRole.DESIGNER, UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Accept order (designer only)' })
+  @ApiOperation({ summary: 'Accept order (designer, or an admin)' })
   @ApiResponse({ status: 200, description: 'Order accepted' })
   async acceptOrder(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.acceptOrder(user.id, id, updateDto);
+    const order = await this.ordersService.acceptOrder(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -113,16 +103,19 @@ export class OrdersController {
 
   @Patch(':id/reject')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.DESIGNER)
+  @Roles(UserRole.DESIGNER, UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Reject order (designer only)' })
+  @ApiOperation({
+    summary:
+      'Reject a paid order and refund the customer (designer, or an admin)',
+  })
   @ApiResponse({ status: 200, description: 'Order rejected' })
   async rejectOrder(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.rejectOrder(user.id, id, updateDto);
+    const order = await this.ordersService.rejectOrder(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -132,20 +125,18 @@ export class OrdersController {
 
   @Patch(':id/in-progress')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.DESIGNER)
+  @Roles(UserRole.DESIGNER, UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Mark order as in progress (designer only)' })
+  @ApiOperation({
+    summary: 'Mark order as in progress (designer, or an admin)',
+  })
   @ApiResponse({ status: 200, description: 'Order status updated' })
   async markInProgress(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.markInProgress(
-      user.id,
-      id,
-      updateDto,
-    );
+    const order = await this.ordersService.markInProgress(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -155,16 +146,18 @@ export class OrdersController {
 
   @Patch(':id/ready')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.DESIGNER)
+  @Roles(UserRole.DESIGNER, UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Mark order as ready for pickup (designer only)' })
+  @ApiOperation({
+    summary: 'Mark order as ready for pickup (designer, or an admin)',
+  })
   @ApiResponse({ status: 200, description: 'Order marked as ready' })
   async markReady(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.markReady(user.id, id, updateDto);
+    const order = await this.ordersService.markReady(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -179,10 +172,11 @@ export class OrdersController {
   @ApiOperation({ summary: 'Mark order as picked up (admin only)' })
   @ApiResponse({ status: 200, description: 'Order marked as picked up' })
   async markPickedUp(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.markPickedUp(id, updateDto);
+    const order = await this.ordersService.markPickedUp(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -197,10 +191,11 @@ export class OrdersController {
   @ApiOperation({ summary: 'Mark order as in transit (admin only)' })
   @ApiResponse({ status: 200, description: 'Order marked as in transit' })
   async markInTransit(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.markInTransit(id, updateDto);
+    const order = await this.ordersService.markInTransit(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -215,10 +210,11 @@ export class OrdersController {
   @ApiOperation({ summary: 'Mark order as delivered (admin only)' })
   @ApiResponse({ status: 200, description: 'Order marked as delivered' })
   async markDelivered(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.markDelivered(id, updateDto);
+    const order = await this.ordersService.markDelivered(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -228,16 +224,19 @@ export class OrdersController {
 
   @Patch(':id/confirm')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Confirm order satisfaction (customer only)' })
+  @ApiOperation({
+    summary:
+      'Confirm the order arrived as agreed and release escrow (customer, or an admin)',
+  })
   @ApiResponse({ status: 200, description: 'Order confirmed' })
   async confirmOrder(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.confirmOrder(user.id, id, updateDto);
+    const order = await this.ordersService.confirmOrder(user, id, updateDto);
     return {
       success: true,
       data: order,
@@ -247,16 +246,19 @@ export class OrdersController {
 
   @Patch(':id/cancel')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Cancel order (customer only, before accepted)' })
+  @ApiOperation({
+    summary:
+      'Cancel before the designer accepts; a paid order is refunded (customer, or an admin)',
+  })
   @ApiResponse({ status: 200, description: 'Order cancelled' })
   async cancelOrder(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateDto: UpdateOrderStatusDto,
   ) {
-    const order = await this.ordersService.cancelOrder(user.id, id, updateDto);
+    const order = await this.ordersService.cancelOrder(user, id, updateDto);
     return {
       success: true,
       data: order,

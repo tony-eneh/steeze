@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Patch,
+  Post,
   Param,
   Body,
   Query,
@@ -16,6 +17,9 @@ import {
 import { AdminService } from './admin.service';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import {
+  ListAdminDesignersDto,
+  ListPaymentsDto,
+  ListUsersDto,
   UpdatePlatformSettingDto,
   UpdateUserStatusDto,
   UpdateDesignerVerificationDto,
@@ -55,14 +59,32 @@ export class AdminController {
     return this.adminService.getPaymentsOverview();
   }
 
+  @Get('payments')
+  @ApiOperation({ summary: 'List payments, optionally by status (admin only)' })
+  async listPayments(@Query() query: ListPaymentsDto) {
+    return this.adminService.listPayments(query);
+  }
+
+  @Get('payments/refunds-due')
+  @ApiOperation({
+    summary:
+      'Payments still in escrow on rejected, cancelled or returned orders (admin only)',
+  })
+  async listRefundsDue(@Query() query: PaginationDto) {
+    return this.adminService.listRefundsDue(query);
+  }
+
+  @Post('payments/:id/refund')
+  @ApiOperation({ summary: 'Send (or retry) the refund owed on a payment' })
+  async retryRefund(@Param('id') id: string) {
+    return this.adminService.retryRefund(id);
+  }
+
   @Get('users')
   @ApiOperation({ summary: 'List all users (admin only)' })
   @ApiResponse({ status: 200, description: 'Returns paginated list of users' })
-  async listUsers(
-    @Query() paginationDto: PaginationDto,
-    @Query('role') role?: UserRole,
-  ) {
-    return this.adminService.listUsers(paginationDto, role);
+  async listUsers(@Query() query: ListUsersDto) {
+    return this.adminService.listUsers(query);
   }
 
   @Get('users/:id')
@@ -88,11 +110,8 @@ export class AdminController {
     status: 200,
     description: 'Returns paginated list of designers',
   })
-  async listDesigners(
-    @Query() paginationDto: PaginationDto,
-    @Query('verified') verified?: boolean,
-  ) {
-    return this.adminService.listDesigners(paginationDto, verified);
+  async listDesigners(@Query() query: ListAdminDesignersDto) {
+    return this.adminService.listDesigners(query);
   }
 
   @Patch('designers/:id/verify')
