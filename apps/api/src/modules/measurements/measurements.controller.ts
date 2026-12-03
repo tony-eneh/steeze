@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Put, Body, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiOperation,
@@ -7,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { MeasurementsService } from './measurements.service';
 import {
+  ConfirmOpenTailorLinkDto,
   LinkOpenTailorDto,
   CreateMeasurementDto,
   UpdateMeasurementDto,
@@ -23,8 +25,15 @@ export class MeasurementsController {
   @Post('link')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Link Open Tailor email to account' })
-  @ApiResponse({ status: 200, description: 'Email linked successfully' })
+  @Throttle({
+    short: { ttl: 1000, limit: 2 },
+    medium: { ttl: 60_000, limit: 5 },
+  })
+  @ApiOperation({
+    summary:
+      'Link an Open Tailor email. The account’s own verified email links at once; any other gets a 6-digit code to confirm with POST /measurements/link/confirm.',
+  })
+  @ApiResponse({ status: 200, description: 'Linked, or code sent' })
   async linkEmail(
     @CurrentUser() user: AuthenticatedUser,
     @Body() linkDto: LinkOpenTailorDto,
@@ -36,6 +45,28 @@ export class MeasurementsController {
     return {
       success: true,
       data: result,
+      message: result.linked
+        ? 'Open Tailor email linked successfully'
+        : `We sent a code to ${result.email}`,
+    };
+  }
+
+  @Post('link/confirm')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({
+    short: { ttl: 1000, limit: 2 },
+    medium: { ttl: 60_000, limit: 10 },
+  })
+  @ApiOperation({ summary: 'Confirm an Open Tailor email with its code' })
+  @ApiResponse({ status: 200, description: 'Email linked successfully' })
+  async confirmLink(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ConfirmOpenTailorLinkDto,
+  ) {
+    return {
+      success: true,
+      data: await this.measurementsService.confirmLink(user.id, dto),
       message: 'Open Tailor email linked successfully',
     };
   }

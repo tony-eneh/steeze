@@ -6,7 +6,8 @@ import { OpenTailorService } from './open-tailor.service';
 import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule, HttpModule],
+  // A slow Open Tailor must not hold a request (or a serverless function) open.
+  imports: [PrismaModule, HttpModule.register({ timeout: 10_000 })],
   controllers: [MeasurementsController],
   providers: [MeasurementsService, OpenTailorService],
   exports: [MeasurementsService, OpenTailorService],

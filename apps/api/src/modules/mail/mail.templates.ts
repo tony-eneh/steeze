@@ -104,3 +104,25 @@ export function notificationEmail(options: {
     }),
   };
 }
+
+export function measurementLinkCodeEmail(options: {
+  platformName: string;
+  firstName: string;
+  code: string;
+  expiresInMinutes: number;
+}): { subject: string; html: string } {
+  return {
+    subject: `Your ${options.platformName} code: ${options.code}`,
+    html: layout({
+      platformName: options.platformName,
+      heading: 'Link your Open Tailor measurements',
+      body: `<p>Hi ${options.firstName},</p>
+             <p>Enter this code in the ${options.platformName} app to link the
+                Open Tailor measurements saved under this email address:</p>
+             <p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:24px 0;">${options.code}</p>
+             <p>The code expires in ${options.expiresInMinutes} minutes.</p>`,
+      footnote:
+        'If you did not ask for this, someone may have typed your email by mistake. Ignore this email and nothing will be linked.',
+    }),
+  };
+}
