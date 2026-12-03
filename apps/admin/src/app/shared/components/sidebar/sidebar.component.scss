@@ -1,5 +1,5 @@
 .sidebar {
-  height: 100%;
+  min-height: 100%;
   padding: 1.5rem 1.25rem;
   display: flex;
   flex-direction: column;
@@ -12,24 +12,26 @@
   letter-spacing: 0.16em;
   font-weight: 600;
   color: var(--stz-clay-600);
-  margin-bottom: 0.75rem;
+  margin: 0 0 0.75rem;
 }
 
 mat-nav-list a {
   border-radius: 12px;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
   transition: background 0.2s ease;
 }
 
 mat-nav-list a.active {
   background: var(--stz-indigo-50);
-  color: var(--stz-indigo-700);
   box-shadow: inset 3px 0 0 var(--stz-marigold-500);
+}
+
+mat-nav-list a.active span {
+  color: var(--stz-indigo-700);
   font-weight: 600;
 }
 
 mat-nav-list a mat-icon {
-  margin-right: 0.75rem;
   color: var(--accent-strong);
 }
 
@@ -46,10 +48,26 @@ mat-nav-list a mat-icon {
 }
 
 .chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   border-radius: 999px;
   background: var(--stz-marigold-100);
   color: var(--stz-marigold-800);
   font-weight: 500;
   font-size: 0.85rem;
+  text-decoration: none;
+  transition: background 0.2s ease;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--stz-marigold-200);
+  }
 }

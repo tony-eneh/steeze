@@ -7,7 +7,6 @@
   width: 260px;
   border-right: 1px solid var(--stz-linen-200);
   background: #fff;
-  backdrop-filter: blur(18px);
 }
 
 .content {
@@ -17,11 +16,11 @@
 
 .page {
   padding: 2rem 2.5rem 3rem;
-  min-height: calc(100vh - 86px);
+  min-height: calc(100vh - 72px);
 }
 
 @media (max-width: 900px) {
   .page {
-    padding: 1.5rem;
+    padding: 1.25rem 1rem 2rem;
   }
 }
