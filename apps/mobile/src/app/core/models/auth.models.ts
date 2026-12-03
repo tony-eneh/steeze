@@ -6,6 +6,8 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   role: UserRole;
+  /** Kept in step with GET /auth/me and avatar changes; absent at sign-in. */
+  avatarUrl?: string | null;
 }
 
 export interface AuthTokens {
@@ -20,7 +22,6 @@ export interface AuthSession extends AuthTokens {
 /** GET /auth/me. */
 export interface AuthMe extends AuthUser {
   phone?: string | null;
-  avatarUrl?: string | null;
   isActive: boolean;
   isEmailVerified: boolean;
   hasPassword: boolean;

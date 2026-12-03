@@ -111,7 +111,8 @@ export class AuthService {
             email: data.email,
             firstName: data.firstName,
             lastName: data.lastName,
-            role: data.role
+            role: data.role,
+            avatarUrl: data.avatarUrl ?? null
           });
         }),
         map(({ data }) => data)

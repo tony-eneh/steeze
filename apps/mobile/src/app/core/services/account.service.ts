@@ -30,6 +30,17 @@ export class AccountService {
     );
   }
 
+  /**
+   * Sets the profile photo to an image uploaded with MediaService (folder
+   * "avatars"), or removes it with null.
+   */
+  updateAvatar(avatarUrl: string | null) {
+    return this.http.patch<ApiResponse<{ id: string; avatarUrl: string | null }>>(
+      `${this.apiConfig.baseUrl}/users/me/avatar`,
+      { avatarUrl }
+    );
+  }
+
   listAddresses() {
     return this.http.get<ApiResponse<Address[]>>(
       `${this.apiConfig.baseUrl}/users/me/addresses`

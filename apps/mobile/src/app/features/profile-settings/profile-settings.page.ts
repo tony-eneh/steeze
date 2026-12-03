@@ -20,12 +20,17 @@ import {
 } from '@ionic/angular/standalone';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, switchMap } from 'rxjs/operators';
 import { AccountService } from '../../core/services/account.service';
+import { MediaService } from '../../core/services/media.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { UserProfile } from '../../core/models/account.models';
 import { readApiError } from '../../core/services/api-error';
+import {
+  UploadRejectedError,
+  prepareImageForUpload
+} from '../../core/utils/images';
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 
@@ -72,6 +77,7 @@ export class ProfileSettingsPage {
 
   isLoading = true;
   isSaving = false;
+  isUpdatingPhoto = false;
   isResending = false;
   isChangingPassword = false;
   isSigningOutEverywhere = false;
@@ -80,6 +86,7 @@ export class ProfileSettingsPage {
 
   constructor(
     private readonly accountService: AccountService,
+    private readonly media: MediaService,
     private readonly auth: AuthService,
     private readonly toast: ToastService,
     private readonly alerts: AlertController,
@@ -88,6 +95,10 @@ export class ProfileSettingsPage {
 
   get isDesigner(): boolean {
     return this.auth.isDesigner();
+  }
+
+  get initials(): string {
+    return `${this.firstName.charAt(0)}${this.lastName.charAt(0)}`.toUpperCase();
   }
 
   get canSaveProfile(): boolean {
@@ -171,6 +182,53 @@ export class ProfileSettingsPage {
       });
   }
 
+  /** Uploads to the avatars folder (checked and downscaled first), then sets it. */
+  async onPhotoSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const picked = input.files?.[0];
+    input.value = '';
+    if (!picked || this.isUpdatingPhoto) {
+      return;
+    }
+
+    let file: File;
+    try {
+      file = await prepareImageForUpload(picked);
+    } catch (error) {
+      void this.toast.show(
+        error instanceof UploadRejectedError ? error.message : 'Could not read that photo.'
+      );
+      return;
+    }
+
+    this.isUpdatingPhoto = true;
+    this.media
+      .upload(file, 'avatars')
+      .pipe(switchMap(({ data }) => this.accountService.updateAvatar(data.url)))
+      .subscribe({
+        next: ({ data }) => this.onPhotoChanged(data.avatarUrl, 'Profile photo updated.'),
+        error: (error) => {
+          this.isUpdatingPhoto = false;
+          void this.toast.show(readApiError(error, 'Could not update your photo.'));
+        }
+      });
+  }
+
+  removePhoto(): void {
+    if (this.isUpdatingPhoto) {
+      return;
+    }
+
+    this.isUpdatingPhoto = true;
+    this.accountService.updateAvatar(null).subscribe({
+      next: () => this.onPhotoChanged(null, 'Profile photo removed.'),
+      error: (error) => {
+        this.isUpdatingPhoto = false;
+        void this.toast.show(readApiError(error, 'Could not remove your photo.'));
+      }
+    });
+  }
+
   resendVerification(): void {
     if (this.isResending) {
       return;
@@ -220,6 +278,16 @@ export class ProfileSettingsPage {
           void this.toast.show(readApiError(error, 'Could not update your password.'));
         }
       });
+  }
+
+  private onPhotoChanged(avatarUrl: string | null, message: string): void {
+    this.isUpdatingPhoto = false;
+    if (this.profile) {
+      this.profile = { ...this.profile, avatarUrl };
+    }
+    // The Profile tab reads the photo from the stored user.
+    this.auth.updateUser({ avatarUrl });
+    void this.toast.show(message);
   }
 
   async signOutEverywhere(): Promise<void> {
