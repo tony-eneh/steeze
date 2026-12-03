@@ -14,8 +14,15 @@ environment for it to work.
 
 Postgres is Neon (project `steeze`, id `snowy-tree-50453806`, aws-us-east-1).
 The API connects through the pooled endpoint; run migrations against the direct
-(non-pooler) endpoint. Nothing reads Redis yet: `REDIS_URL` is only required by
-env validation, so production carries a placeholder value.
+(non-pooler) endpoint. Nothing reads Redis yet, so `REDIS_URL` is optional
+(production still carries an old placeholder, which is harmless).
+
+Neon keeps a point-in-time history of the database (the retention window is
+set per project in the Neon console). To recover from bad data, create a
+branch from a timestamp before the problem in the Neon console (Branches,
+Create branch, "from a point in time"), check it, then either point
+`DATABASE_URL` at it or restore the main branch from it. Test this once
+before you need it.
 
 ---
 
@@ -51,29 +58,33 @@ The project is connected to `tony-eneh/steeze`, so pushes to `main` deploy it.
 Nothing runs on a timer inside the app. Auto-confirming delivered orders past
 their window (and releasing escrow) runs only when triggered:
 
-- **Weekly**, by Vercel Cron: Mondays 06:00 UTC (`crons` in
-  `apps/api/vercel.json`), calling `GET /api/v1/tasks/auto-confirm` with
+- **Daily**, by Vercel Cron: 06:00 UTC (`crons` in `apps/api/vercel.json`),
+  calling `GET /api/v1/tasks/auto-confirm` with
   `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` the endpoint
   rejects every call.
-- **Manually**, by an admin: `POST /api/v1/tasks/auto-confirm` with an admin
-  access token, or the cron job's Run button in the Vercel dashboard.
+- **Manually**, by an admin: the "Run auto-confirm" button in the admin app
+  (`POST /api/v1/tasks/auto-confirm`), or the cron job's Run button in the
+  Vercel dashboard.
 
-Both return `{ found, confirmed, skipped, failed }`. Each order is moved out
-of `DELIVERED` with a conditional update inside the transaction, so
-overlapping runs cannot release escrow twice. Because the job is weekly, an
-order can sit in `DELIVERED` for up to about nine days (two-day window plus
-up to a week) unless someone triggers a run.
+Both return `{ found, confirmed, skipped, failed }`. An order is due once its
+`autoConfirmDeadline` (set on delivery from `auto_confirm_days`) has passed.
+Each order is moved out of `DELIVERED` with a conditional update inside the
+transaction, so overlapping runs cannot release escrow twice. With a daily
+run, an order waits at most about a day past its window.
 
-Do not reintroduce an hourly schedule: each run is a billed function
-invocation.
+Do not move to an hourly schedule: each run is a billed function invocation.
 
-Migrations are not applied on deploy. Run them before deploying a schema change:
+Migrations are **not** applied on a Vercel deploy. Run them against the Neon
+direct endpoint before deploying code that needs them (every migration so far
+is additive, so the running API keeps working with the new schema):
 
 ```bash
 DATABASE_URL="<neon direct url>" pnpm --filter api exec prisma migrate deploy
 ```
 
-### Docker (Render or any container host)
+### Docker (Render or any other container host, not in use)
+
+Kept as an alternative to Vercel; nothing runs on it today.
 
 #### Build and start
 
@@ -100,24 +111,29 @@ Set the Render health check path to `/api/v1/health`.
 | Variable | Required | Notes |
 |----------|----------|-------|
 | `DATABASE_URL` | yes | Postgres connection string |
-| `REDIS_URL` | yes | Boot fails without it |
+| `REDIS_URL` | no | Nothing reads it yet |
 | `JWT_SECRET` | yes | Access token signing key |
 | `JWT_REFRESH_SECRET` | yes | Must differ from `JWT_SECRET` |
 | `JWT_EXPIRES_IN` | no | Default `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | no | Default `7d` |
-| `CORS_ORIGINS` | yes in prod | Comma-separated browser origins, e.g. `https://steeze.com,https://admin.steeze.com`. localhost is always allowed |
-| `PLATFORM_URL` | yes in prod | Base URL used in emailed links |
+| `CORS_ORIGINS` | yes in prod | Comma-separated browser origins: `https://steeze.joypinness.com,https://steeze-admin.joypinness.com,https://localhost` (the last is the Android web view). localhost is always allowed |
+| `PLATFORM_URL` | no | The website, home of emailed links (reset, verify, orders) and the payment return page. Default `https://steeze.joypinness.com` |
 | `PLATFORM_NAME` | no | Default `Steeze` |
-| `PAYSTACK_SECRET_KEY` | for payments | Server-side Paystack key |
-| `PAYSTACK_WEBHOOK_SECRET` | for payments | Used to verify webhook signatures |
+| `PAYSTACK_SECRET_KEY` | for payments | Server-side key. Also verifies webhook signatures. Without it, paying answers 503, refunds wait in the admin queue and payouts are disabled |
+| `PAYSTACK_WEBHOOK_SECRET` | no | No longer read (Paystack signs with the secret key) |
 | `PAYMENT_CALLBACK_URL` | no | Where Paystack returns the customer. Defaults to `${PLATFORM_URL}/payment/callback` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | for email | Without these, email is logged instead of sent |
-| `EMAIL_FROM` | no | Default `noreply@steeze.com` |
+| `RESEND_API_KEY` | for email | Sends through Resend's SMTP relay. Without it (and no `SMTP_*`), email is logged instead of sent |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | no | Use another SMTP provider instead of Resend |
+| `EMAIL_FROM` | no | Default `Steeze <no-reply@mail.joypinness.com>` |
+| `EMAIL_REPLY_TO` | no | Default `support@joypinness.com` |
+| `SUPPORT_EMAIL` | no | Where contact form messages go. Defaults to `EMAIL_REPLY_TO` |
+| `OPEN_TAILOR_API_URL` | for measurements | Base URL of the Open Tailor API. Default `http://localhost:3000`, so measurements fail in production until it is set |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | for uploads | Without these, `POST /media/upload` returns 503 |
 | `FIREBASE_PROJECT_ID` / `_CLIENT_EMAIL` / `_PRIVATE_KEY` | for push | Without these, push delivery is a no-op |
 | `GOOGLE_CLIENT_IDS` | for Google sign-in | Comma separated OAuth client ids accepted as ID token audience: the **Web** client of Google Cloud project `steeze-joypinness` (Android uses it too). Empty = `POST /auth/google` answers 503 |
-| `CRON_SECRET` | for the weekly job | Bearer token Vercel Cron sends to `/tasks/auto-confirm` |
-| `RUN_DB_SEED` | no | Set to `true` to run the seed step on boot |
+| `CRON_SECRET` | for the daily job | Bearer token Vercel Cron sends to `/tasks/auto-confirm` |
+| `RUN_DB_SEED` | no | Docker only: `true` runs `prisma/seed-admin.js` on boot |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | for the admin seed | `seed-admin.js` creates the admin from these (password 12+ characters). An existing admin keeps their password unless `ADMIN_RESET_PASSWORD=true` |
 
 Optional integrations degrade to no-ops rather than failing at boot, so the API
 starts with only the four required variables set.
@@ -130,14 +146,26 @@ Point the Paystack dashboard webhook at:
 https://steeze-api.joypinness.com/api/v1/payments/webhook
 ```
 
-Signatures are verified against the raw request body. Do not put a proxy in
-front that re-serialises JSON, or verification will fail.
+Signatures (`x-paystack-signature`, HMAC-SHA512 of the raw body keyed with
+`PAYSTACK_SECRET_KEY`) are verified against the raw request body. Do not put a
+proxy in front that re-serialises JSON, or verification will fail.
+
+Events handled: `charge.success` (records the payment once, only for the
+exact amount), `refund.failed` (puts the payment back in the admin refunds
+queue), `transfer.success`, `transfer.failed` and `transfer.reversed`
+(settle designer withdrawals).
+
+For payouts, in the Paystack dashboard: complete business verification so
+transfers are enabled, keep the balance funded, and turn off "OTP for
+transfers" (Settings, Preferences), or approving a withdrawal stops at an OTP
+the API cannot enter. Withdrawals can also be paid by hand and recorded with
+"Mark paid" in the admin app.
 
 ### Migrations
 
-Migrations are applied by the entrypoint on every boot, so a deploy that
-includes a migration applies it before the server accepts traffic. To run one
-by hand:
+On Vercel, nothing applies migrations: run `prisma migrate deploy` against the
+Neon direct endpoint before deploying (see above). On Docker, the entrypoint
+applies them on every boot. To run them by hand:
 
 ```bash
 pnpm --filter api exec prisma migrate deploy
@@ -169,9 +197,9 @@ which makes Corepack honour `packageManager: "pnpm@9.15.9"` from the root
 `package.json`. Do not add per-app `package-lock.json` files: an npm lockfile
 inside the pnpm workspace reintroduces the same ambiguity.
 
-`steeze-admin` has Vercel Deployment Protection enabled, so its URLs answer
-`302` to `vercel.com/sso-api` for anyone outside the Vercel team. That is a
-project setting under Settings → Deployment Protection, not a build problem.
+`steeze-admin` is publicly reachable on its custom domain (Deployment
+Protection is off for it); the app itself requires an ADMIN login and its
+`index.html` asks search engines not to index it.
 
 ---
 
@@ -182,8 +210,40 @@ pnpm --filter landing build
 ```
 
 Produces `apps/landing/dist/landing` with a `browser/` bundle, a `server/`
-bundle and prerendered HTML for all nine routes. Serve with `server.ts` (Node)
-or deploy the directory to a host with Angular SSR support.
+bundle and prerendered HTML for every route. Vercel serves the `browser/`
+directory as static files; `server.ts` is only for running SSR locally.
+
+`apps/landing/vercel.json` sets the routing, using Vercel's `routes` format
+because only it can set a status code:
+
+1. real files first (prerendered pages are `<route>/index.html`),
+2. `/orders/<id>` goes to the prerendered `/orders` page (the link in order
+   emails; it hands over to the app),
+3. everything else gets `/404/index.html` with status **404**. Without this,
+   Vercel's built-in fallback serves the home page with a 200 for any path.
+
+After a deploy that changes routing, check `/nonexistent` answers 404 and
+`/about`, `/orders/<uuid>` and `/.well-known/assetlinks.json` answer 200.
+
+Pages the API and the app depend on (keep their paths stable):
+
+| Path | Used by |
+|------|---------|
+| `/reset-password?token=` | password reset emails |
+| `/verify-email?token=` | email verification emails |
+| `/payment/callback?reference=` | Paystack's return URL; opens `steeze://payment?...` in the app |
+| `/orders/<id>` | order notification emails; opens `steeze://orders/<id>` |
+| `/delete-account` | the account deletion URL a Play Store listing needs |
+| `/.well-known/assetlinks.json` | Android App Links for `com.steeze.app` (release key SHA-256) |
+
+The download buttons, version line, install guide checksum and structured
+data all read `src/app/core/app-release.ts`. Update that one file whenever a
+new APK is uploaded.
+
+Commission, fees and the return window are prerendered with today's values
+and refreshed in the browser from `GET /settings/public`, so changing them in
+the admin app updates the site without a rebuild. The contact form posts to
+`POST /contact`, which emails the support inbox.
 
 `apps/landing/src/environments/environment.prod.ts` carries the production API
 URL and the canonical site URL used for SEO tags. Both are swapped in by the
@@ -217,7 +277,9 @@ pnpm --filter mobile build
 
 Produces a web build in `apps/mobile/dist/mobile/browser`. The Android project
 lives in `apps/mobile/android` (Capacitor 8, app id `com.steeze.app`). Build a
-signed release APK with JDK 21:
+signed release APK with **JDK 21** (Capacitor 8 compiles for Java 21; JDK 17
+is too old and Gradle 8.14 does not run on JDK 25, so point `JAVA_HOME` at a
+21 install):
 
 ```bash
 pnpm --filter mobile build
@@ -228,8 +290,9 @@ cd apps/mobile/android && ./gradlew assembleRelease
 
 Release signing reads `apps/mobile/android/keystore.properties` (git-ignored).
 The keystore and its properties are kept outside the repo; losing the keystore
-means existing installs cannot be updated. Bump `versionCode` in
-`android/app/build.gradle` for every release.
+means existing installs cannot be updated. Bump `versionCode` and
+`versionName` in `android/app/build.gradle` (and `version` in
+`apps/mobile/package.json`, which the Profile tab shows) for every release.
 
 Publish to the `steeze-downloads` R2 bucket, both as the stable link and a
 versioned copy:
@@ -238,8 +301,24 @@ versioned copy:
 cf r2 buckets objects upload steeze.apk --bucket-name steeze-downloads   --file app/build/outputs/apk/release/app-release.apk   --content-type application/vnd.android.package-archive
 ```
 
+After uploading, update `apps/landing/src/app/core/app-release.ts` (version,
+size in bytes, date, SHA-256 of the APK) and deploy the landing site, so the
+download buttons and the published checksum match the file.
+
 The Android web view's origin is `https://localhost`, which must stay in the
 API's `CORS_ORIGINS`.
+
+Deep links use the custom scheme `steeze://` (intent filter in
+`AndroidManifest.xml`):
+
+- `steeze://payment?reference=<ref>`: Paystack checkout opens in an in-app
+  browser (`@capacitor/browser`); Paystack returns the customer to the
+  website's `/payment/callback`, which opens this link. The app closes the
+  browser and verifies the payment (also when the customer closes the tab,
+  and at cold start).
+- `steeze://orders/<id>`: opens an order (the designer or customer view,
+  by role). Order emails link to the website's `/orders/<id>`, which offers
+  it.
 
 Import Ionic components from `@ionic/angular/standalone` only, never
 `IonicModule` from `@ionic/angular`. Under Angular's esbuild builder the lazy
@@ -275,26 +354,36 @@ registration is a no-op.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+`.github/workflows/ci.yml` runs on every push to `dev` and `main` and every
+pull request:
 
-- **lint** – `pnpm lint` across the workspace
+- **lint** – `pnpm lint` across the workspace (no autofix; `lint:fix` in
+  `apps/api` fixes locally)
 - **unit** – `pnpm --filter api test`
+- **client-tests** – admin and mobile Karma specs in headless Chrome
 - **e2e** – API e2e suite against a Postgres service container
 - **build** – matrix build of api, admin, mobile and landing
 
 The e2e job runs `prisma migrate deploy` against the service container before
 the suite. Adding a migration therefore also exercises it in CI.
 
+`.github/workflows/uptime.yml` checks the live API (with its database), the
+website, the admin and the APK download every 30 minutes. A failed run emails
+whoever last edited that workflow's schedule.
+
 ---
 
 ## Release checklist
 
-1. CI is green on `main`.
-2. Any new environment variable is set on the host **before** the deploy that
+1. CI is green on `dev` and `main`.
+2. New migrations are applied to Neon (`prisma migrate deploy`, direct
+   endpoint) **before** the API deploy that needs them.
+3. Any new environment variable is set on the host **before** the deploy that
    reads it.
-3. New client origins are added to `CORS_ORIGINS`.
-4. `GET /api/v1/health/ready` reports `database: up` after the deploy.
-5. Paystack webhook still points at the current API URL.
+4. New client origins are added to `CORS_ORIGINS`.
+5. `GET /api/v1/health/ready` reports `database: up` after the deploy (the
+   Uptime workflow checks this every 30 minutes).
+6. Paystack webhook still points at the current API URL.
 
 ## Rollback
 
