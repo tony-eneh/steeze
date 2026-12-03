@@ -1,119 +1,204 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/designer/designs"></ion-back-button>
+    </ion-buttons>
     <ion-title>{{ isEditing ? 'Edit design' : 'New design' }}</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading design...</ion-card-content>
-  </ion-card>
+<ion-content>
+  @if (isLoading && !design) {
+    <app-list-skeleton [rows]="4"></app-list-skeleton>
+  } @else if (loadError) {
+    <app-error-state [message]="loadError" (retry)="loadDesign()"></app-error-state>
+  } @else {
+    @if (design) {
+      <div class="banner" [class.info]="design.isPublished">
+        @if (design.isPublished) {
+          <p>Published. Customers can order this design{{ design._count?.orders ? '; it has ' + design._count?.orders + ' orders so far' : '' }}.</p>
+        } @else {
+          <p>Draft. Only you can see it until you publish it.</p>
+        }
+      </div>
+    }
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Design details</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-item>
-        <ion-label position="stacked">Title</ion-label>
-        <ion-input [(ngModel)]="title"></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Description</ion-label>
-        <ion-textarea [(ngModel)]="description"></ion-textarea>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Base price</ion-label>
-        <ion-input [(ngModel)]="basePrice" type="number" min="0"></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Category</ion-label>
-        <ion-input
-          [(ngModel)]="category"
-          placeholder="agbada, gown, suit"
-        ></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Estimated days</ion-label>
-        <ion-input
-          [(ngModel)]="estimatedDays"
-          type="number"
-          min="1"
-        ></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-label>Published</ion-label>
-        <ion-toggle slot="end" [(ngModel)]="isPublished"></ion-toggle>
-      </ion-item>
-      <ion-button
-        class="primary"
-        expand="block"
-        [disabled]="!canSave || isSaving"
-        (click)="save()"
-      >
-        {{ isSaving ? 'Saving...' : 'Save design' }}
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Images</ion-card-title>
-      <ion-card-subtitle *ngIf="!isEditing">
-        Save the design first, then add photos.
-      </ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      <ng-container *ngIf="isEditing">
-        <ion-list *ngIf="design?.images?.length">
-          <ion-item *ngFor="let image of design?.images">
-            <ion-thumbnail slot="start">
-              <img [src]="image.url" alt="Design photo" />
-            </ion-thumbnail>
-            <ion-label>
-              <ion-badge *ngIf="image.isPrimary" color="success">
-                Thumbnail
-              </ion-badge>
-            </ion-label>
-            <ion-button
-              slot="end"
-              fill="clear"
-              color="danger"
-              size="small"
-              (click)="removeImage(image.id)"
-            >
-              Remove
-            </ion-button>
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Details</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="details.title" label="Title" labelPlacement="stacked" [maxlength]="120"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-textarea
+            [(ngModel)]="details.description"
+            label="Description"
+            labelPlacement="stacked"
+            placeholder="Fabric, fit, details, what is included"
+            [autoGrow]="true"
+          ></ion-textarea>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-select [(ngModel)]="details.category" label="Category" labelPlacement="stacked" interface="popover" placeholder="Choose">
+            @for (option of categoryOptions; track option) {
+              <ion-select-option [value]="option">{{ option }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-select [(ngModel)]="details.gender" label="Made for" labelPlacement="stacked" interface="popover" placeholder="Choose">
+            @for (option of genders; track option.value) {
+              <ion-select-option [value]="option.value">{{ option.label }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="details.basePrice" type="number" inputmode="decimal" min="0" label="Base price (NGN)" labelPlacement="stacked"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="details.estimatedDays" type="number" inputmode="numeric" min="1" label="Days to make (optional)" labelPlacement="stacked"></ion-input>
+        </ion-item>
+        @if (isEditing) {
+          <ion-item class="form-item" lines="none">
+            <ion-toggle [(ngModel)]="details.isPublished" justify="space-between">Published</ion-toggle>
           </ion-item>
-        </ion-list>
+        }
+        @if (detailsError) {
+          <p class="error-text">{{ detailsError }}</p>
+        }
+        <ion-button class="primary save" expand="block" [disabled]="isSaving" (click)="save()">
+          {{ isSaving ? 'Saving...' : isEditing ? 'Save details' : 'Create design' }}
+        </ion-button>
+        @if (!isEditing) {
+          <p class="note">Create the design first, then add photos, sizes, fabrics and add-ons.</p>
+        }
+      </ion-card-content>
+    </ion-card>
 
-        <p *ngIf="!design?.images?.length">No photos yet.</p>
+    @if (design; as design) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Photos</ion-card-title>
+          <ion-card-subtitle>The thumbnail is what customers see first.</ion-card-subtitle>
+        </ion-card-header>
+        <ion-card-content>
+          @if (design.images.length) {
+            <div class="photo-grid">
+              @for (image of design.images; track image.id) {
+                <figure>
+                  <img [src]="image.url" alt="Design photo" />
+                  @if (image.isPrimary) {
+                    <figcaption class="primary-tag">Thumbnail</figcaption>
+                  }
+                  <div class="photo-actions">
+                    @if (!image.isPrimary) {
+                      <ion-button size="small" fill="clear" (click)="makePrimary(image.id)">Make thumbnail</ion-button>
+                    }
+                    <ion-button size="small" fill="clear" color="danger" (click)="removeImage(image.id)">Remove</ion-button>
+                  </div>
+                </figure>
+              }
+            </div>
+          } @else {
+            <p>No photos yet. Add at least one before publishing.</p>
+          }
+          <label class="upload-button" [class.disabled]="isUploading">
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" [disabled]="isUploading" (change)="onFileSelected($event)" />
+            <ion-icon name="camera-outline" aria-hidden="true"></ion-icon>
+            {{ isUploading ? 'Uploading...' : 'Add a photo' }}
+          </label>
+          <p class="note">JPEG, PNG, WebP or AVIF. Large photos are resized to fit the 5 MB limit.</p>
+        </ion-card-content>
+      </ion-card>
 
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif"
-          [disabled]="isUploading"
-          (change)="onFileSelected($event)"
-        />
-        <p *ngIf="isUploading">Uploading...</p>
-        <p class="note">JPEG, PNG, WebP or AVIF, up to 5MB.</p>
-      </ng-container>
-    </ion-card-content>
-  </ion-card>
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Sizes</ion-card-title>
+          <ion-card-subtitle>Optional. With sizes listed, customers must pick one.</ion-card-subtitle>
+        </ion-card-header>
+        <ion-card-content>
+          <ion-list lines="full">
+            @for (size of design.sizePricings; track size.id) {
+              <ion-item>
+                <ion-label>
+                  <h3>{{ size.sizeLabel }}</h3>
+                  <p>{{ +size.priceAdjustment ? '+' + (size.priceAdjustment | money) : 'No extra charge' }}</p>
+                </ion-label>
+                <ion-button slot="end" fill="clear" size="small" (click)="editSize(size)">Edit</ion-button>
+                <ion-button slot="end" fill="clear" size="small" color="danger" (click)="removeSize(size)">Delete</ion-button>
+              </ion-item>
+            }
+          </ion-list>
+          <ion-button fill="outline" size="small" (click)="editSize()">
+            <ion-icon slot="start" name="add-outline"></ion-icon> Add size
+          </ion-button>
+        </ion-card-content>
+      </ion-card>
 
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Fabrics, add-ons and sizes</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p class="note">
-        Fabric options, add-ons and size pricing are not editable in the app
-        yet. The API supports them, so they can be added here next.
-      </p>
-    </ion-card-content>
-  </ion-card>
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Fabrics</ion-card-title>
+          <ion-card-subtitle>Optional. Turn one off when it runs out.</ion-card-subtitle>
+        </ion-card-header>
+        <ion-card-content>
+          <ion-list lines="full">
+            @for (fabric of design.fabricOptions; track fabric.id) {
+              <ion-item>
+                @if (fabric.colorHex) {
+                  <span slot="start" class="swatch" [style.background]="fabric.colorHex"></span>
+                }
+                <ion-label>
+                  <h3>{{ fabric.name }}{{ fabric.color ? ', ' + fabric.color : '' }}</h3>
+                  <p>{{ +fabric.priceAdjustment ? '+' + (fabric.priceAdjustment | money) : 'No extra charge' }}</p>
+                </ion-label>
+                <ion-toggle
+                  slot="end"
+                  [checked]="fabric.isAvailable"
+                  (ionChange)="toggleFabric(fabric, $event.detail.checked)"
+                  aria-label="Available"
+                ></ion-toggle>
+                <ion-button slot="end" fill="clear" size="small" (click)="editFabric(fabric)">Edit</ion-button>
+                <ion-button slot="end" fill="clear" size="small" color="danger" (click)="removeFabric(fabric)">Delete</ion-button>
+              </ion-item>
+            }
+          </ion-list>
+          <ion-button fill="outline" size="small" (click)="editFabric()">
+            <ion-icon slot="start" name="add-outline"></ion-icon> Add fabric
+          </ion-button>
+        </ion-card-content>
+      </ion-card>
+
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Add-ons</ion-card-title>
+          <ion-card-subtitle>Optional extras, e.g. embroidery or a matching cap.</ion-card-subtitle>
+        </ion-card-header>
+        <ion-card-content>
+          <ion-list lines="full">
+            @for (addOn of design.addOns; track addOn.id) {
+              <ion-item>
+                <ion-label class="ion-text-wrap">
+                  <h3>{{ addOn.name }}</h3>
+                  <p>{{ addOn.price | money }}{{ addOn.description ? ' · ' + addOn.description : '' }}</p>
+                </ion-label>
+                <ion-toggle
+                  slot="end"
+                  [checked]="addOn.isAvailable"
+                  (ionChange)="toggleAddOn(addOn, $event.detail.checked)"
+                  aria-label="Available"
+                ></ion-toggle>
+                <ion-button slot="end" fill="clear" size="small" (click)="editAddOn(addOn)">Edit</ion-button>
+                <ion-button slot="end" fill="clear" size="small" color="danger" (click)="removeAddOn(addOn)">Delete</ion-button>
+              </ion-item>
+            }
+          </ion-list>
+          <ion-button fill="outline" size="small" (click)="editAddOn()">
+            <ion-icon slot="start" name="add-outline"></ion-icon> Add add-on
+          </ion-button>
+        </ion-card-content>
+      </ion-card>
+    }
+  }
 </ion-content>
