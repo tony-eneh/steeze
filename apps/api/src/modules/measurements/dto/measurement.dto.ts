@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsIn, IsObject } from 'class-validator';
+import { IsEmail, IsOptional, IsIn, IsObject, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class LinkOpenTailorDto {
@@ -7,10 +7,26 @@ export class LinkOpenTailorDto {
   openTailorEmail: string;
 }
 
-export class CreateMeasurementDto {
+export class ConfirmOpenTailorLinkDto {
   @ApiProperty()
   @IsEmail()
-  email: string;
+  openTailorEmail: string;
+
+  @ApiProperty({ example: '123456', description: 'The code emailed to it' })
+  @Matches(/^\d{6}$/, { message: 'Enter the 6-digit code' })
+  code: string;
+}
+
+export class CreateMeasurementDto {
+  /**
+   * Must be the account's own email or its linked Open Tailor email; any
+   * other address is refused. Defaults to the linked email, else the
+   * account's.
+   */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
 
   @ApiProperty({ enum: ['male', 'female', 'other'] })
   @IsIn(['male', 'female', 'other'])
