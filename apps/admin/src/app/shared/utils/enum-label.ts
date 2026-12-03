@@ -30,6 +30,12 @@ const LABELS: Record<string, string> = {
   // Withdrawals
   PROCESSING: 'Processing',
   FAILED: 'Failed',
+  // Accounts and designers
+  VERIFIED: 'Verified',
+  UNVERIFIED: 'Not verified',
+  ACTIVE: 'Active',
+  INACTIVE: 'Deactivated',
+  DELETED: 'Deleted',
   // Roles
   CUSTOMER: 'Customer',
   DESIGNER: 'Designer',
@@ -97,7 +103,16 @@ const KIND_TONES: Record<StatusKind, Record<string, StatusTone>> = {
     FAILED: 'danger',
     REJECTED: 'neutral'
   },
-  generic: {}
+  generic: {
+    VERIFIED: 'success',
+    UNVERIFIED: 'warning',
+    ACTIVE: 'success',
+    INACTIVE: 'danger',
+    DELETED: 'neutral',
+    ADMIN: 'progress',
+    DESIGNER: 'info',
+    CUSTOMER: 'neutral'
+  }
 };
 
 export function statusTone(value: string | null | undefined, kind: StatusKind = 'order'): StatusTone {

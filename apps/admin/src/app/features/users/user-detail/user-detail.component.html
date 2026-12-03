@@ -1,0 +1,177 @@
+@if (fromDesigners) {
+  <a class="back-link" routerLink="/designers"><mat-icon>arrow_back</mat-icon> Designers</a>
+} @else {
+  <a class="back-link" routerLink="/users"><mat-icon>arrow_back</mat-icon> Users</a>
+}
+
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+} @else if (error && !user) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (user) {
+  <div class="page-header">
+    <div>
+      <h2>{{ user.designerProfile?.businessName ?? user.firstName + ' ' + user.lastName }}</h2>
+      <p class="muted chips">
+        <app-status-chip [status]="user.role" kind="generic"></app-status-chip>
+        <app-status-chip [status]="statusKey" kind="generic"></app-status-chip>
+        @if (user.designerProfile; as profile) {
+          <app-status-chip [status]="profile.isVerified ? 'VERIFIED' : 'UNVERIFIED'" kind="generic"></app-status-chip>
+        }
+        <app-copy-id [value]="user.id" label="User ID"></app-copy-id>
+      </p>
+    </div>
+    <div class="row-actions">
+      @if (user.designerProfile; as profile) {
+        @if (profile.isVerified) {
+          <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="decide(false)">Revoke verification</button>
+        } @else {
+          <button mat-flat-button color="primary" type="button" [disabled]="busy" (click)="decide(true)">Verify designer</button>
+          <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="decide(false)">Decline</button>
+        }
+      }
+      <a mat-stroked-button routerLink="/ratings" [queryParams]="{ userId: user.id }">Ratings received</a>
+      @if (!user.deletedAt && !isMe) {
+        <button mat-stroked-button type="button" [color]="user.isActive ? 'warn' : 'primary'" [disabled]="busy" (click)="toggleActive()">
+          {{ user.isActive ? 'Deactivate account' : 'Reactivate account' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <section class="panel">
+      <h3>Account</h3>
+      <dl class="facts">
+        <dt>Name</dt>
+        <dd>{{ user.firstName }} {{ user.lastName }}</dd>
+        <dt>Email</dt>
+        <dd>
+          {{ user.email }}
+          <span class="muted small">({{ user.isEmailVerified ? 'verified' : 'not verified' }})</span>
+        </dd>
+        <dt>Phone</dt>
+        <dd>{{ user.phone || 'Not given' }}</dd>
+        @if (user.openTailorEmail) {
+          <dt>Open Tailor</dt>
+          <dd>{{ user.openTailorEmail }}</dd>
+        }
+        <dt>Joined</dt>
+        <dd>{{ user.createdAt | date: 'd MMM y, HH:mm' }}</dd>
+        @if (user.deletedAt) {
+          <dt>Deleted</dt>
+          <dd>{{ user.deletedAt | date: 'd MMM y, HH:mm' }}</dd>
+        }
+      </dl>
+    </section>
+
+    @if (user.designerProfile; as profile) {
+      <section class="panel">
+        <h3>Shop</h3>
+        <dl class="facts">
+          <dt>Business</dt>
+          <dd>{{ profile.businessName }} <span class="muted small">/{{ profile.slug }}</span></dd>
+          <dt>Address</dt>
+          <dd>{{ profile.shopAddress }}<br />{{ profile.shopCity }}, {{ profile.shopState }}</dd>
+          <dt>Rating</dt>
+          <dd>{{ profile.averageRating | number: '1.1-1' }} from {{ profile.totalCompletedOrders }} completed orders</dd>
+          <dt>Verification</dt>
+          <dd>
+            <app-status-chip [status]="profile.isVerified ? 'VERIFIED' : 'UNVERIFIED'" kind="generic"></app-status-chip>
+          </dd>
+          <dt>Notes to designer</dt>
+          <dd class="pre">{{ profile.verificationNotes || 'None' }}</dd>
+          <dt>Payout account</dt>
+          <dd>
+            @if (profile.accountName) {
+              {{ profile.accountName }}<br />
+              <span class="muted small">{{ profile.bankName }} · {{ maskAccount(profile.accountNumber) }}</span>
+            } @else {
+              Not added yet
+            }
+          </dd>
+        </dl>
+        @if (profile.bio) {
+          <p class="bio">{{ profile.bio }}</p>
+        }
+      </section>
+    }
+
+    <section class="panel">
+      <h3>Addresses</h3>
+      @for (address of user.addresses; track address.id) {
+        <p class="address">
+          @if (address.label) { <strong>{{ address.label }}</strong> }
+          @if (address.isDefault) { <span class="muted small">(default)</span> }
+          <br />{{ address.street }}<br />{{ address.city }}, {{ address.state }}, {{ address.country }}
+        </p>
+      } @empty {
+        <p class="muted">No saved addresses.</p>
+      }
+    </section>
+
+    <section class="panel">
+      <h3>Recent orders as a customer</h3>
+      @for (order of user.ordersAsCustomer; track order.id) {
+        <p class="order-line">
+          <a [routerLink]="['/orders', order.id]">{{ order.orderNumber }}</a>
+          <app-status-chip [status]="order.status"></app-status-chip>
+          <span class="muted small">{{ order.totalPrice | naira }} · {{ order.createdAt | date: 'd MMM y' }}</span>
+        </p>
+      } @empty {
+        <p class="muted">No orders placed.</p>
+      }
+      @if (user.designerProfile) {
+        <p class="muted small">Orders received as a designer are in <a routerLink="/orders">Orders</a>.</p>
+      }
+    </section>
+  </div>
+
+  @if (user.designerProfile; as profile) {
+    <section class="panel designs-panel">
+      <h3>Published designs</h3>
+      <p class="muted small">
+        From the public catalogue: only published designs of verified, active designers appear here. Drafts and the
+        designs of unverified shops are not visible to admins yet.
+      </p>
+      @if (!profile.isVerified) {
+        <p class="muted">This designer is not verified, so none of their designs are public.</p>
+      } @else if (designsLoading) {
+        <div class="loading"><mat-spinner diameter="24"></mat-spinner></div>
+      } @else if (designsError) {
+        <div class="error-state" role="alert">{{ designsError }}</div>
+      } @else {
+        <div class="designs">
+          @for (design of designs; track design.id) {
+            <figure class="design-card">
+              @if (design.images[0]; as image) {
+                <img [src]="image.url" [alt]="image.altText || design.title" loading="lazy" />
+              } @else {
+                <div class="no-image"><mat-icon>checkroom</mat-icon></div>
+              }
+              <figcaption>
+                <strong>{{ design.title }}</strong>
+                <span class="muted small">{{ design.category }} · from {{ design.basePrice | naira }}</span>
+              </figcaption>
+            </figure>
+          } @empty {
+            <p class="muted">No published designs yet.</p>
+          }
+        </div>
+        @if (designsMeta.totalPages > 1) {
+          <mat-paginator
+            [length]="designsMeta.total"
+            [pageIndex]="designsMeta.page - 1"
+            [pageSize]="designsMeta.limit"
+            [hidePageSize]="true"
+            (page)="onDesignsPage($event)"
+            aria-label="Design pages"
+          ></mat-paginator>
+        }
+      }
+    </section>
+  }
+}

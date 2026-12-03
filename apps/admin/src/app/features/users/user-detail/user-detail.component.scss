@@ -1,0 +1,64 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pre {
+  white-space: pre-line;
+}
+
+.bio {
+  margin: 1rem 0 0;
+  white-space: pre-line;
+}
+
+.address,
+.order-line {
+  margin: 0 0 0.75rem;
+}
+
+.order-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.designs-panel {
+  margin-top: 1.25rem;
+}
+
+.designs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.design-card {
+  margin: 0;
+
+  img,
+  .no-image {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 14px;
+    background: var(--stz-linen-100);
+  }
+
+  .no-image {
+    display: grid;
+    place-items: center;
+    color: var(--stz-ink-500);
+  }
+
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-top: 0.5rem;
+  }
+}
