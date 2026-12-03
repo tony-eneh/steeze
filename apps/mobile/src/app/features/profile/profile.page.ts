@@ -18,6 +18,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { NotificationsService } from '../../core/services/notifications.service';
 import { ToastService } from '../../core/services/toast.service';
 import { readApiError } from '../../core/services/api-error';
+import { version } from '../../../../package.json';
 
 const ROLE_LABELS: Record<string, string> = {
   CUSTOMER: 'Customer account',
@@ -50,6 +51,7 @@ export class ProfilePage {
   readonly me = this.authService.me;
   readonly isDesigner = this.authService.isDesigner;
   readonly unreadCount = this.notifications.unreadCount;
+  readonly version = version;
 
   isResending = false;
 
