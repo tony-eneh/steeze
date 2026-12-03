@@ -397,3 +397,17 @@ dl.facts {
   color: var(--stz-danger);
   font-size: 0.85rem;
 }
+
+.settings-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 720px;
+
+  .setting .mat-mdc-form-field-subscript-wrapper {
+    position: static;
+  }
+
+  .changed {
+    margin: 0.35rem 0 0;
+  }
+}
