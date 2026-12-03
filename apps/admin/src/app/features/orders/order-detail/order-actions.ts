@@ -105,7 +105,7 @@ export const ORDER_ACTIONS: OrderActionDef[] = [
     color: 'warn',
     title: 'Confirm delivery for the customer?',
     message:
-      'This releases the escrow to the designer (total less commission) and cannot be undone. Only do this when the customer has confirmed they are happy, or asked you to.',
+      'This releases the escrow to the designer (the garment price less commission) and cannot be undone. Only do this when the customer has confirmed they are happy, or asked you to.',
     confirmText: 'Confirm and release escrow'
   },
   {

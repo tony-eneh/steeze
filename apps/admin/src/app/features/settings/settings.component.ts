@@ -100,15 +100,8 @@ export class SettingsComponent implements OnInit {
       next: (settings) => {
         this.settings = new Map(settings.map((item) => [item.key, item]));
         for (const field of FIELDS) {
-          const control = this.form.controls[field.key];
           const value = this.settings.get(field.key)?.value;
-          control.setValue(value !== undefined && value !== '' ? Number(value) : null);
-          // The API can only update rows that exist; a missing one must not block saving the others.
-          if (this.settings.has(field.key)) {
-            control.enable({ emitEvent: false });
-          } else {
-            control.disable({ emitEvent: false });
-          }
+          this.form.controls[field.key].setValue(value !== undefined && value !== '' ? Number(value) : null);
         }
         this.form.markAsPristine();
         this.isLoading = false;
@@ -143,7 +136,7 @@ export class SettingsComponent implements OnInit {
       return;
     }
 
-    const changed = FIELDS.filter((field) => this.form.controls[field.key].enabled && this.form.controls[field.key].dirty);
+    const changed = FIELDS.filter((field) => this.form.controls[field.key].dirty);
     if (!changed.length) {
       this.notify.success('Nothing changed.');
       return;

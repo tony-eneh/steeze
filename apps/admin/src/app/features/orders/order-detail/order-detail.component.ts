@@ -153,8 +153,9 @@ export class OrderDetailComponent implements OnInit {
     return 'Admin';
   }
 
+  /** What escrow releases to the designer: the total less commission and the delivery fee (which pays the courier). */
   designerShare(order: OrderDetail): number {
-    return Number(order.totalPrice) - Number(order.platformCommission);
+    return Number(order.totalPrice) - Number(order.platformCommission) - Number(order.deliveryFee ?? 0);
   }
 
   isNonZero(value: string | number | null | undefined): boolean {
