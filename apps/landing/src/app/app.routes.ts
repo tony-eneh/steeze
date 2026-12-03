@@ -16,5 +16,13 @@ export const routes: Routes = [
   { path: 'reset-password', loadComponent: () => import('./pages/reset-password/reset-password.page').then(m => m.ResetPasswordPage) },
   { path: 'verify-email', loadComponent: () => import('./pages/verify-email/verify-email.page').then(m => m.VerifyEmailPage) },
 
+  // Paystack returns customers here; the page hands the reference to the app.
+  { path: 'payment/callback', loadComponent: () => import('./pages/payment-callback/payment-callback.page').then(m => m.PaymentCallbackPage) },
+
+  // Order emails link to /orders/<id>. /orders is prerendered as the shell
+  // that vercel.json serves for every /orders/<id>.
+  { path: 'orders', loadComponent: () => import('./pages/order/order.page').then(m => m.OrderPage) },
+  { path: 'orders/:id', loadComponent: () => import('./pages/order/order.page').then(m => m.OrderPage) },
+
   { path: '**', redirectTo: '' }
 ];
