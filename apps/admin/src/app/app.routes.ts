@@ -76,11 +76,29 @@ export const routes: Routes = [
 					),
 			},
 			{
+				// Keyed by the designer's user id: the admin API has no
+				// designer-by-id read, but GET /admin/users/:id includes the profile.
+				path: 'designers/:userId',
+				title: 'Designer | Steeze Admin',
+				loadComponent: () =>
+					import('./features/users/user-detail/user-detail.component').then(
+						(m) => m.UserDetailComponent,
+					),
+			},
+			{
 				path: 'users',
 				title: 'Users | Steeze Admin',
 				loadComponent: () =>
 					import('./features/users/users.component').then(
 						(m) => m.UsersComponent,
+					),
+			},
+			{
+				path: 'users/:userId',
+				title: 'User | Steeze Admin',
+				loadComponent: () =>
+					import('./features/users/user-detail/user-detail.component').then(
+						(m) => m.UserDetailComponent,
 					),
 			},
 			{

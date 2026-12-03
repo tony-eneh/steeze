@@ -21,6 +21,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
         [cdkCopyToClipboard]="value"
         (cdkCopyToClipboardCopied)="copied($event)"
         (click)="$event.stopPropagation()"
+        (keydown.enter)="$event.stopPropagation()"
         [matTooltip]="'Copy ' + label"
         [attr.aria-label]="'Copy ' + label"
       >
