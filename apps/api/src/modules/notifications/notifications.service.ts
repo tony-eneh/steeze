@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { notificationEmail } from '../mail/mail.templates';
 import { PushService } from './push.service';
+import { platformUrl } from '../../common/platform-url';
 import {
   CreateNotificationDto,
   ListNotificationsDto,
@@ -89,15 +90,13 @@ export class NotificationsService {
       }
 
       const orderId = typeof data.orderId === 'string' ? data.orderId : null;
-      const platformUrl = (
-        this.config.get<string>('PLATFORM_URL') ?? 'https://steeze.com'
-      ).replace(/\/$/, '');
+      const siteUrl = platformUrl(this.config);
 
       const { subject, html } = notificationEmail({
         platformName: this.config.get<string>('PLATFORM_NAME') ?? 'Steeze',
         title: dto.title,
         body: dto.body,
-        actionUrl: orderId ? `${platformUrl}/orders/${orderId}` : undefined,
+        actionUrl: orderId ? `${siteUrl}/orders/${orderId}` : undefined,
       });
 
       this.mailService.queue({ to: user.email, subject, html });
