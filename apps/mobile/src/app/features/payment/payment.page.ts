@@ -1,122 +1,214 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import {
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
   IonCardTitle,
   IonContent,
   IonHeader,
+  IonIcon,
   IonSpinner,
   IonTitle,
-  IonToolbar
+  IonToolbar,
+  NavController
 } from '@ionic/angular/standalone';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { PaymentsService } from '../../core/services/payments.service';
+import { PaymentFlowService } from '../../core/services/payment-flow.service';
+import { readApiError } from '../../core/services/api-error';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
-type PaymentState = 'starting' | 'awaiting' | 'verifying' | 'success' | 'failed';
+type PaymentState =
+  | 'starting'
+  | 'awaiting'
+  | 'verifying'
+  | 'success'
+  | 'pending'
+  | 'failed';
 
+// Paystack transaction states that may still turn into a payment.
+const STILL_PROCESSING = ['ongoing', 'pending', 'processing', 'queued'];
+
+/**
+ * /payment?orderId=ID starts a payment; /payment?reference=REF (from the
+ * steeze://payment link or the web callback) verifies one.
+ */
 @Component({
   selector: 'app-payment',
   standalone: true,
-  imports: [CommonModule, IonButton,
+  imports: [
+    IonBackButton,
+    IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
     IonCardTitle,
     IonContent,
     IonHeader,
+    IonIcon,
     IonSpinner,
     IonTitle,
-    IonToolbar],
+    IonToolbar,
+    MoneyPipe
+  ],
   templateUrl: './payment.page.html',
   styleUrl: './payment.page.scss'
 })
-export class PaymentPage implements OnInit {
+export class PaymentPage implements OnInit, OnDestroy {
   state: PaymentState = 'starting';
   errorMessage = '';
   checkoutUrl = '';
   reference = '';
-  private orderId = '';
+  orderId = '';
+  orderNumber = '';
+  amount = 0;
+
+  private readonly subscriptions = new Subscription();
+  private verifyRequest?: Subscription;
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly router: Router,
-    private readonly payments: PaymentsService
+    private readonly nav: NavController,
+    private readonly payments: PaymentsService,
+    private readonly flow: PaymentFlowService
   ) {}
 
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParamMap;
-    this.orderId = params.get('orderId') ?? '';
+    this.subscriptions.add(
+      this.route.queryParamMap.subscribe((params) => {
+        // Paystack's own redirect uses both names for the reference.
+        const reference = params.get('reference') ?? params.get('trxref');
+        const orderId = params.get('orderId');
 
-    // Paystack sends the customer back with the reference on the query string.
-    const returnedReference = params.get('reference') ?? params.get('trxref');
+        if (reference) {
+          this.orderId = orderId ?? this.flow.pending?.orderId ?? this.orderId;
+          this.verify(reference);
+        } else if (orderId) {
+          this.orderId = orderId;
+          this.start();
+        } else if (this.state === 'starting') {
+          this.fail('No order was given to pay for.');
+        }
+      })
+    );
 
-    if (returnedReference) {
-      this.reference = returnedReference;
-      this.verify();
-      return;
-    }
+    // Back from Paystack while this page is open: the tab closed, or the
+    // steeze://payment link arrived.
+    this.subscriptions.add(
+      this.flow.returns$.subscribe((reference) => {
+        if (this.state === 'success' && reference === this.reference) {
+          return;
+        }
+        this.verify(reference);
+      })
+    );
+  }
 
-    if (!this.orderId) {
-      this.fail('No order was supplied for payment.');
-      return;
-    }
-
-    this.start();
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+    this.verifyRequest?.unsubscribe();
   }
 
   start(): void {
+    if (!this.orderId) {
+      return;
+    }
+
     this.state = 'starting';
     this.errorMessage = '';
 
     this.payments.initialize(this.orderId).subscribe({
-      next: (response) => {
-        this.reference = response.data.reference;
-        this.checkoutUrl = response.data.authorizationUrl;
+      next: ({ data }) => {
+        this.reference = data.reference;
+        this.checkoutUrl = data.authorizationUrl;
         this.state = 'awaiting';
         this.openCheckout();
       },
-      error: (error) => this.fail(readError(error, 'Could not start payment.'))
+      error: (error) => this.fail(readApiError(error, 'Could not start the payment.'))
     });
   }
 
   openCheckout(): void {
-    if (this.checkoutUrl) {
-      window.location.href = this.checkoutUrl;
+    if (!this.checkoutUrl) {
+      return;
     }
+
+    void this.flow
+      .openCheckout(this.checkoutUrl, {
+        reference: this.reference,
+        orderId: this.orderId
+      })
+      .catch(() =>
+        this.fail('Could not open the Paystack checkout. Please try again.')
+      );
   }
 
-  verify(): void {
-    this.state = 'verifying';
+  verify(reference: string = this.reference): void {
+    if (!reference) {
+      return;
+    }
 
-    this.payments.verify(this.reference).subscribe({
-      next: (response) => {
-        // Paystack reports 'success' once funds are captured; anything else
-        // means the customer abandoned or the charge was declined.
-        if (response.data?.status === 'success') {
+    // The tab closing and the return link can both report the same payment.
+    if (this.state === 'verifying' && reference === this.reference) {
+      return;
+    }
+
+    this.reference = reference;
+    this.state = 'verifying';
+    this.errorMessage = '';
+    this.verifyRequest?.unsubscribe();
+
+    this.verifyRequest = this.payments.verify(reference).subscribe({
+      next: ({ data }) => {
+        this.orderId = data.orderId || this.orderId;
+        this.orderNumber = data.orderNumber ?? '';
+        this.amount = data.amount;
+
+        if (data.status === 'success') {
           this.state = 'success';
+          this.flow.clear(reference);
           return;
         }
-        this.fail('Payment was not completed.');
+
+        if (STILL_PROCESSING.includes(data.status)) {
+          this.state = 'pending';
+          this.errorMessage =
+            'Paystack has not finished with this payment yet. Check again in a moment.';
+          return;
+        }
+
+        this.fail(
+          data.status === 'abandoned'
+            ? 'The checkout was closed before paying. Nothing was charged.'
+            : 'The payment did not go through. Nothing was charged.'
+        );
       },
       error: (error) =>
-        this.fail(readError(error, 'Could not verify the payment.'))
+        this.fail(readApiError(error, 'Could not confirm the payment with Paystack.'))
     });
   }
 
+  viewOrder(): void {
+    if (!this.orderId) {
+      this.goToOrders();
+      return;
+    }
+    void this.nav.navigateRoot(['/tabs/orders']).then(() =>
+      this.nav.navigateForward(['/orders', this.orderId])
+    );
+  }
+
   goToOrders(): void {
-    void this.router.navigateByUrl('/tabs/orders');
+    void this.nav.navigateRoot('/tabs/orders');
   }
 
   private fail(message: string): void {
     this.state = 'failed';
     this.errorMessage = message;
   }
-}
-
-function readError(error: unknown, fallback: string): string {
-  const message = (error as { error?: { message?: string } })?.error?.message;
-  return typeof message === 'string' && message.length > 0 ? message : fallback;
 }
