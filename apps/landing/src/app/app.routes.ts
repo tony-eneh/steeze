@@ -10,5 +10,11 @@ export const routes: Routes = [
   { path: 'contact', loadComponent: () => import('./pages/contact/contact.page').then(m => m.ContactPage) },
   { path: 'terms', loadComponent: () => import('./pages/terms/terms.page').then(m => m.TermsPage) },
   { path: 'privacy', loadComponent: () => import('./pages/privacy/privacy.page').then(m => m.PrivacyPage) },
+
+  // Linked from the API's emails. Prerendered as a neutral loading card; the
+  // token in the query string is only read in the browser.
+  { path: 'reset-password', loadComponent: () => import('./pages/reset-password/reset-password.page').then(m => m.ResetPasswordPage) },
+  { path: 'verify-email', loadComponent: () => import('./pages/verify-email/verify-email.page').then(m => m.VerifyEmailPage) },
+
   { path: '**', redirectTo: '' }
 ];

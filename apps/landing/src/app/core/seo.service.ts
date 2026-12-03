@@ -9,6 +9,8 @@ export interface PageSeo {
   /** Route path without a leading slash, used to build the canonical URL. */
   path: string;
   image?: string;
+  /** Keep the page out of search results (pages reached from emails and payments). */
+  noindex?: boolean;
 }
 
 const SITE_NAME = 'Steeze';
@@ -50,6 +52,12 @@ export class SeoService {
       content: seo.description
     });
     this.meta.updateTag({ name: 'twitter:image', content: image });
+
+    if (seo.noindex) {
+      this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    } else {
+      this.meta.removeTag("name='robots'");
+    }
 
     this.setCanonical(url);
   }
