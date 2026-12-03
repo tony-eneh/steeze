@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
@@ -8,6 +8,7 @@ import { ApiConfigService } from './api-config.service';
 import { ApiResponse } from '../models/api.models';
 import { skipAuthRefresh } from '../http/http-context';
 import { environment } from '../../../environments/environment';
+import { notificationTarget } from '../utils/notification-links';
 
 type DevicePlatform = 'ANDROID' | 'IOS' | 'WEB';
 
@@ -25,7 +26,8 @@ export class PushNotificationsService {
   constructor(
     private readonly http: HttpClient,
     private readonly apiConfig: ApiConfigService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly zone: NgZone
   ) {}
 
   get isSupported(): boolean {
@@ -102,15 +104,12 @@ export class PushNotificationsService {
     void PushNotifications.addListener(
       'pushNotificationActionPerformed',
       (action) => {
-        const orderId = action.notification.data?.['orderId'];
-
-        // /orders/:id sends designers on to their own order view.
-        if (typeof orderId === 'string' && orderId.length > 0) {
-          void this.router.navigate(['/orders', orderId]);
-          return;
-        }
-
-        void this.router.navigateByUrl('/notifications');
+        const target = notificationTarget(action.notification.data);
+        void this.zone.run(() =>
+          target
+            ? this.router.navigate(target)
+            : this.router.navigateByUrl('/notifications')
+        );
       }
     );
   }
