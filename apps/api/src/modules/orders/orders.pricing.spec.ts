@@ -161,13 +161,13 @@ describe('OrdersService - price calculation', () => {
     expect(Number(createdOrderData.totalPrice)).toBe(45000);
   });
 
-  it('takes commission at the configured percentage of the total', async () => {
+  it('takes commission on the garment, not the delivery fee', async () => {
     settings.delivery_fee = '5000';
 
     await service.create('customer-1', { ...baseDto });
 
     expect(Number(createdOrderData.totalPrice)).toBe(50000);
-    expect(Number(createdOrderData.platformCommission)).toBe(5000);
+    expect(Number(createdOrderData.platformCommission)).toBe(4500);
   });
 
   it('honours a commission percentage changed by an admin', async () => {

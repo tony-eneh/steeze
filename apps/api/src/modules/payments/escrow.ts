@@ -7,8 +7,9 @@ import {
 
 /**
  * Release a confirmed order's escrow to its designer: the payment becomes
- * RELEASED, the designer is credited their earnings (total minus commission)
- * and the commission is recorded alongside. Also counts the order towards the
+ * RELEASED, the designer is credited their earnings (the total less the
+ * commission and the delivery fee, which pays the courier) and the
+ * commission is recorded alongside. Also counts the order towards the
  * designer's completed orders.
  *
  * Runs inside the caller's transaction. The payment moves out of
@@ -46,8 +47,7 @@ export async function releaseEscrow(
     return null;
   }
 
-  const designerEarnings =
-    Number(order.totalPrice) - Number(order.platformCommission);
+  const designerEarnings = designerShare(order);
 
   await tx.walletTransaction.createMany({
     data: [
@@ -159,4 +159,17 @@ export async function designerBalance(
 
 function round(amount: number): number {
   return Math.round(amount * 100) / 100;
+}
+
+/** What the designer earns from an order: the garment price less commission. */
+export function designerShare(order: {
+  totalPrice: unknown;
+  platformCommission: unknown;
+  deliveryFee?: unknown;
+}): number {
+  return (
+    Number(order.totalPrice) -
+    Number(order.platformCommission) -
+    Number(order.deliveryFee ?? 0)
+  );
 }
