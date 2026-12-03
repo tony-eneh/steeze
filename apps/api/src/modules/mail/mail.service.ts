@@ -9,6 +9,8 @@ export interface MailMessage {
   subject: string;
   html: string;
   text?: string;
+  /** Overrides EMAIL_REPLY_TO, e.g. so support can answer a contact form */
+  replyTo?: string;
 }
 
 const SMTP_TIMEOUT_MS = 10_000;
@@ -94,7 +96,9 @@ export class MailService implements OnModuleInit {
   async send(message: MailMessage): Promise<boolean> {
     const from = this.config.get<string>('EMAIL_FROM') || DEFAULT_FROM;
     const replyTo =
-      this.config.get<string>('EMAIL_REPLY_TO') || DEFAULT_REPLY_TO;
+      message.replyTo ||
+      this.config.get<string>('EMAIL_REPLY_TO') ||
+      DEFAULT_REPLY_TO;
 
     if (!this.transporter) {
       // Outside production, surface any action link so local and CI flows that

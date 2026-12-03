@@ -57,6 +57,8 @@ export const configValidationSchema = Joi.object({
   SMTP_PASS: Joi.string().optional(),
   EMAIL_FROM: Joi.string().default('Steeze <no-reply@mail.joypinness.com>'),
   EMAIL_REPLY_TO: Joi.string().default('support@joypinness.com'),
+  // Where contact form messages go; defaults to EMAIL_REPLY_TO
+  SUPPORT_EMAIL: Joi.string().optional(),
   // Sends through Resend's SMTP relay when SMTP_HOST is not set.
   RESEND_API_KEY: Joi.string().optional(),
 
