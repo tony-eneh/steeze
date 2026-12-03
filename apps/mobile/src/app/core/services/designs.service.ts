@@ -1,8 +1,13 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ApiConfigService } from './api-config.service';
-import { ApiResponse } from '../models/api.models';
-import { DesignDetail, DesignSummary } from '../models/design.models';
+import { ApiResponse, ListResponse } from '../models/api.models';
+import {
+  DesignDetail,
+  DesignFilters,
+  DesignSummary
+} from '../models/design.models';
+import { toParams } from '../http/params';
 
 @Injectable({ providedIn: 'root' })
 export class DesignsService {
@@ -11,25 +16,11 @@ export class DesignsService {
     private readonly apiConfig: ApiConfigService
   ) {}
 
-  listDesigns(filters: {
-    category?: string;
-    gender?: string;
-    minPrice?: number;
-    maxPrice?: number;
-    search?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    let params = new HttpParams();
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        params = params.set(key, String(value));
-      }
-    });
-
-    return this.http.get<ApiResponse<DesignSummary[]>>(
+  /** Published designs by verified designers (a flat list). */
+  listDesigns(filters: DesignFilters) {
+    return this.http.get<ListResponse<DesignSummary>>(
       `${this.apiConfig.baseUrl}/designs`,
-      { params }
+      { params: toParams(filters) }
     );
   }
 

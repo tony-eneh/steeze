@@ -1,11 +1,13 @@
 import { Component, OnInit } from '@angular/core';
 import {
+  IonBackButton,
   IonButton,
-  IonCard,
-  IonCardContent,
+  IonButtons,
   IonCheckbox,
+  IonChip,
   IonContent,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
@@ -13,25 +15,34 @@ import {
   IonNote,
   IonRadio,
   IonRadioGroup,
+  IonSkeletonText,
   IonTitle,
   IonToolbar
 } from '@ionic/angular/standalone';
-import { DecimalPipe, NgFor, NgIf } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DesignsService } from '../../core/services/designs.service';
-import { DesignDetail } from '../../core/models/design.models';
+import { AuthService } from '../../core/services/auth.service';
+import { DESIGN_GENDERS, DesignDetail } from '../../core/models/design.models';
+import { readApiError } from '../../core/services/api-error';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
 
 @Component({
   selector: 'app-design-detail',
   standalone: true,
   imports: [
+    IonBackButton,
     IonButton,
-    IonCard,
-    IonCardContent,
+    IonButtons,
     IonCheckbox,
+    IonChip,
     IonContent,
     IonHeader,
+    IonIcon,
     IonItem,
     IonLabel,
     IonList,
@@ -39,13 +50,16 @@ import { DesignDetail } from '../../core/models/design.models';
     IonNote,
     IonRadio,
     IonRadioGroup,
+    IonSkeletonText,
     IonTitle,
     IonToolbar,
     FormsModule,
-    NgFor,
-    NgIf,
     DecimalPipe,
-    RouterModule
+    RouterLink,
+    MoneyPipe,
+    ErrorStateComponent,
+    ListSkeletonComponent,
+    StarRatingComponent
   ],
   templateUrl: './design-detail.page.html',
   styleUrl: './design-detail.page.scss'
@@ -54,6 +68,7 @@ export class DesignDetailPage implements OnInit {
   design: DesignDetail | null = null;
   isLoading = true;
   errorMessage = '';
+  activeImage = 0;
 
   selectedFabricId = '';
   selectedSizeLabel = '';
@@ -62,10 +77,24 @@ export class DesignDetailPage implements OnInit {
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
-    private readonly designsService: DesignsService
+    private readonly designsService: DesignsService,
+    private readonly auth: AuthService
   ) {}
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  get isDesigner(): boolean {
+    return this.auth.isDesigner();
+  }
+
+  /** The API refuses an order without a size when the design prices sizes. */
+  get sizeMissing(): boolean {
+    return !!this.design?.sizePricings.length && !this.selectedSizeLabel;
+  }
+
+  load(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
       this.errorMessage = 'Design not found.';
@@ -73,21 +102,30 @@ export class DesignDetailPage implements OnInit {
       return;
     }
 
+    this.isLoading = true;
+    this.errorMessage = '';
     this.designsService.getDesign(id).subscribe({
       next: (response) => {
         this.design = response.data;
         this.isLoading = false;
       },
-      error: () => {
-        this.errorMessage = 'Unable to load design.';
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load this design.');
         this.isLoading = false;
       }
     });
   }
 
-  get primaryImage(): string | null {
-    const images = this.design?.images ?? [];
-    return (images.find((image) => image.isPrimary) ?? images[0])?.url ?? null;
+  genderLabel(gender: string): string {
+    return (
+      DESIGN_GENDERS.find((option) => option.value === gender.toLowerCase())
+        ?.label ?? gender
+    );
+  }
+
+  onGalleryScroll(event: Event): void {
+    const gallery = event.target as HTMLElement;
+    this.activeImage = Math.round(gallery.scrollLeft / Math.max(1, gallery.clientWidth));
   }
 
   /** Mirrors the API's calculation so the price shown matches the order. */
@@ -125,7 +163,7 @@ export class DesignDetailPage implements OnInit {
   }
 
   startOrder(): void {
-    if (!this.design) {
+    if (!this.design || this.sizeMissing) {
       return;
     }
 

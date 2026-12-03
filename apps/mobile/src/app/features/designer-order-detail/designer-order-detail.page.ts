@@ -1,149 +1,242 @@
 import { Component, OnInit } from '@angular/core';
 import {
+  AlertController,
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
-  IonCardSubtitle,
   IonCardTitle,
   IonContent,
   IonHeader,
+  IonRefresher,
+  IonRefresherContent,
   IonTitle,
   IonToolbar,
-  ToastController
+  RefresherCustomEvent
 } from '@ionic/angular/standalone';
-import { DatePipe, DecimalPipe, NgIf } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { DesignerService } from '../../core/services/designer.service';
-import { DesignerOrder } from '../../core/models/designer.models';
+import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
+import { ApiResponse } from '../../core/models/api.models';
+import {
+  OrderDetail,
+  OrderTransitionResult
+} from '../../core/models/order.models';
+import { primaryImageUrl } from '../../core/utils/images';
+import {
+  MeasurementSection,
+  measurementSections
+} from '../../core/utils/measurements';
 import { readApiError } from '../../core/services/api-error';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { StatusLabelPipe } from '../../shared/pipes/status-label.pipe';
+import { StatusPillComponent } from '../../shared/components/status-pill/status-pill.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 
+/** The tailor's view of an order: what to make, for whom, and what is next. */
 @Component({
   selector: 'app-designer-order-detail',
   standalone: true,
   imports: [
+    IonBackButton,
     IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
-    IonCardSubtitle,
     IonCardTitle,
     IonContent,
     IonHeader,
+    IonRefresher,
+    IonRefresherContent,
     IonTitle,
     IonToolbar,
-    NgIf,
     DatePipe,
-    DecimalPipe
+    RouterLink,
+    MoneyPipe,
+    StatusLabelPipe,
+    StatusPillComponent,
+    ErrorStateComponent,
+    ListSkeletonComponent
   ],
   templateUrl: './designer-order-detail.page.html',
   styleUrl: './designer-order-detail.page.scss'
 })
 export class DesignerOrderDetailPage implements OnInit {
-  order: DesignerOrder | null = null;
+  order: OrderDetail | null = null;
+  measurements: MeasurementSection[] = [];
   isLoading = true;
   isSubmitting = false;
   errorMessage = '';
 
+  private orderId = '';
+
   constructor(
     private readonly route: ActivatedRoute,
     private readonly designerService: DesignerService,
-    private readonly toastController: ToastController
+    private readonly auth: AuthService,
+    private readonly toast: ToastService,
+    private readonly alerts: AlertController
   ) {}
 
   ngOnInit(): void {
+    this.orderId = this.route.snapshot.paramMap.get('id') ?? '';
+  }
+
+  ionViewWillEnter(): void {
     this.load();
   }
 
-  // The designer owns exactly these transitions; couriers and Steeze admin
-  // handle everything after ready-for-pickup.
-  get canAccept(): boolean {
-    return this.order?.status === 'PAID';
+  get image(): string | null {
+    return primaryImageUrl(this.order?.design.images);
   }
 
-  get canStart(): boolean {
-    return this.order?.status === 'ACCEPTED';
+  /** What the designer is credited: the total less Steeze's commission. */
+  get payout(): number {
+    if (!this.order) {
+      return 0;
+    }
+    return Number(this.order.totalPrice) - Number(this.order.platformCommission);
   }
 
-  get canMarkReady(): boolean {
-    return this.order?.status === 'IN_PROGRESS';
+  get canRate(): boolean {
+    const order = this.order;
+    const userId = this.auth.user()?.id;
+    return (
+      !!order &&
+      ['CONFIRMED', 'AUTO_CONFIRMED'].includes(order.status) &&
+      !order.ratings.some((rating) => rating.raterId === userId)
+    );
+  }
+
+  refresh(event: RefresherCustomEvent): void {
+    this.load(() => void event.target.complete());
+  }
+
+  load(done?: () => void): void {
+    if (!this.orderId) {
+      this.errorMessage = 'Order not found.';
+      this.isLoading = false;
+      done?.();
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.designerService.getOrder(this.orderId).subscribe({
+      next: (response) => {
+        this.order = response.data;
+        this.measurements = measurementSections(response.data.measurementSnapshot);
+        this.isLoading = false;
+        done?.();
+      },
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load this order.');
+        this.isLoading = false;
+        done?.();
+      }
+    });
   }
 
   accept(): void {
-    this.run(() => this.designerService.acceptOrder(this.order!.id), 'Order accepted.');
-  }
-
-  reject(): void {
     this.run(
-      () => this.designerService.rejectOrder(this.order!.id),
-      'Order rejected. The customer will be refunded.'
+      this.designerService.acceptOrder(this.orderId),
+      'Order accepted. The customer has been told.'
     );
   }
 
   start(): void {
-    this.run(
-      () => this.designerService.startOrder(this.order!.id),
-      'Marked as in progress.'
-    );
+    this.run(this.designerService.startOrder(this.orderId), 'Marked as in progress.');
   }
 
   markReady(): void {
     this.run(
-      () => this.designerService.markReady(this.order!.id),
-      'Marked ready. Steeze will dispatch a courier.'
+      this.designerService.markReady(this.orderId),
+      'Marked ready. Steeze will send a courier.'
     );
   }
 
+  /** Declining refunds the customer, so it asks first and needs a reason. */
+  async reject(): Promise<void> {
+    if (!this.order || this.isSubmitting) {
+      return;
+    }
+
+    const alert = await this.alerts.create({
+      header: 'Decline this order?',
+      message:
+        'The customer is refunded in full and told why. This cannot be undone.',
+      inputs: [
+        {
+          name: 'reason',
+          type: 'textarea',
+          placeholder: 'Why are you declining? (required)'
+        }
+      ],
+      buttons: [
+        { text: 'Keep order', role: 'cancel' },
+        {
+          text: 'Decline',
+          role: 'destructive',
+          handler: (values: { reason?: string }) => {
+            if (!values?.reason?.trim()) {
+              void this.toast.show('Give the customer a reason first.');
+              return false;
+            }
+            return true;
+          }
+        }
+      ]
+    });
+    await alert.present();
+
+    const { role, data } = await alert.onDidDismiss<{
+      values?: { reason?: string };
+    }>();
+    const reason = data?.values?.reason?.trim();
+    if (role !== 'destructive' || !reason) {
+      return;
+    }
+
+    this.run(this.designerService.rejectOrder(this.orderId, reason), (result) => {
+      switch (result?.refund?.status) {
+        case 'refunded':
+          return 'Order declined. The customer has been refunded.';
+        case 'pending':
+          return 'Order declined. Steeze will send the customer their refund.';
+        default:
+          return 'Order declined.';
+      }
+    });
+  }
+
   private run(
-    action: () => ReturnType<DesignerService['acceptOrder']>,
-    successMessage: string
+    request: Observable<ApiResponse<OrderTransitionResult>>,
+    success: string | ((result: OrderTransitionResult | undefined) => string)
   ): void {
     if (!this.order || this.isSubmitting) {
       return;
     }
 
     this.isSubmitting = true;
-    action().subscribe({
-      next: () => {
+    request.subscribe({
+      next: (response) => {
         this.isSubmitting = false;
-        void this.notify(successMessage);
+        const message =
+          typeof success === 'string' ? success : success(response.data);
+        void this.toast.show(message, 4000);
         this.load();
       },
       error: (error) => {
         this.isSubmitting = false;
-        void this.notify(readApiError(error, 'Could not update the order.'));
+        void this.toast.show(readApiError(error, 'Could not update the order.'));
       }
     });
-  }
-
-  private load(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-
-    if (!id) {
-      this.errorMessage = 'Order not found.';
-      this.isLoading = false;
-      return;
-    }
-
-    this.isLoading = true;
-    this.designerService.getOrder(id).subscribe({
-      next: (response) => {
-        this.order = response.data;
-        this.isLoading = false;
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load this order.';
-        this.isLoading = false;
-      }
-    });
-  }
-
-  private async notify(message: string): Promise<void> {
-    const toast = await this.toastController.create({
-      message,
-      duration: 3000,
-      position: 'bottom'
-    });
-    await toast.present();
   }
 }

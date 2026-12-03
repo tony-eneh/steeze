@@ -1,8 +1,15 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ApiConfigService } from './api-config.service';
-import { ApiResponse } from '../models/api.models';
-import { OrderDetail, OrderSummary } from '../models/order.models';
+import { ApiResponse, ListResponse } from '../models/api.models';
+import {
+  OrderDetail,
+  OrderListFilters,
+  OrderStatusEntry,
+  OrderSummary,
+  OrderTransitionResult
+} from '../models/order.models';
+import { toParams } from '../http/params';
 
 export interface CreateOrderPayload {
   designId: string;
@@ -10,7 +17,6 @@ export interface CreateOrderPayload {
   fabricOptionId?: string;
   addOnIds?: Array<{ addOnId: string }>;
   sizeLabel?: string;
-  deliveryFee?: number;
   specialInstructions?: string;
 }
 
@@ -28,9 +34,11 @@ export class OrdersService {
     );
   }
 
-  listOrders() {
-    return this.http.get<ApiResponse<OrderSummary[]>>(
-      `${this.apiConfig.baseUrl}/orders`
+  /** The signed-in customer's orders (a flat list, newest first). */
+  listOrders(filters: OrderListFilters = {}) {
+    return this.http.get<ListResponse<OrderSummary>>(
+      `${this.apiConfig.baseUrl}/orders`,
+      { params: toParams(filters) }
     );
   }
 
@@ -41,22 +49,23 @@ export class OrdersService {
   }
 
   confirmOrder(id: string) {
-    return this.http.patch<ApiResponse<null>>(
+    return this.http.patch<ApiResponse<OrderTransitionResult>>(
       `${this.apiConfig.baseUrl}/orders/${id}/confirm`,
       {}
     );
   }
 
-  cancelOrder(id: string) {
-    return this.http.patch<ApiResponse<null>>(
+  /** Allowed before the designer accepts; a paid order is refunded. */
+  cancelOrder(id: string, note?: string) {
+    return this.http.patch<ApiResponse<OrderTransitionResult>>(
       `${this.apiConfig.baseUrl}/orders/${id}/cancel`,
-      {}
+      note ? { note } : {}
     );
   }
 
   getStatusHistory(id: string) {
-    return this.http.get<
-      ApiResponse<Array<{ status: string; note?: string; createdAt: string }>>
-    >(`${this.apiConfig.baseUrl}/orders/${id}/status-history`);
+    return this.http.get<ApiResponse<OrderStatusEntry[]>>(
+      `${this.apiConfig.baseUrl}/orders/${id}/status-history`
+    );
   }
 }

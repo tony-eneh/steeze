@@ -4,7 +4,14 @@
  * beats showing a generic failure the user cannot act on.
  */
 export function readApiError(error: unknown, fallback: string): string {
-  const message = (error as { error?: { message?: unknown } })?.error?.message;
+  const response = error as { status?: unknown; error?: { message?: unknown } };
+
+  // Status 0: the request never reached the API.
+  if (response?.status === 0) {
+    return 'You seem to be offline. Check your connection and try again.';
+  }
+
+  const message = response?.error?.message;
 
   if (typeof message === 'string' && message.trim().length > 0) {
     return message;

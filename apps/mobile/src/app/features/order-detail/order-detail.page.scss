@@ -1,16 +1,25 @@
-.actions {
-  margin: 16px 0;
+.summary {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: 0 0 6px;
+  }
 }
 
-ion-button.primary {
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
+.summary-image {
+  width: 84px;
+  height: 104px;
+  flex: none;
 }
 
-ion-button.secondary {
-  --background: #f2a93b;
-  --color: #141b3d;
-  --border-radius: 12px;
-  margin-top: 12px;
+.instructions {
+  margin-top: 8px;
+  font-style: italic;
 }

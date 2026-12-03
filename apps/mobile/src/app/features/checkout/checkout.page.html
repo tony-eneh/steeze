@@ -1,41 +1,67 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/explore"></ion-back-button>
+    </ion-buttons>
     <ion-title>Checkout</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your order...</ion-card-content>
-  </ion-card>
+  @if (isLoading && !design) {
+    <app-list-skeleton [rows]="4"></app-list-skeleton>
+  } @else if (errorMessage && !design) {
+    <app-error-state [message]="errorMessage" (retry)="loadDesign()"></app-error-state>
+    <ion-button expand="block" fill="clear" routerLink="/tabs/explore">Browse designs</ion-button>
+  }
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>
-      <p>{{ errorMessage }}</p>
-      <ion-button expand="block" fill="outline" routerLink="/tabs/explore">
-        Browse designs
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
-
-  <ng-container *ngIf="design">
+  @if (design) {
     <ion-card>
       <ion-card-header>
         <ion-card-title>Order summary</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <p>{{ design.title }} · {{ design.designerName }}</p>
-        <p>Base price: {{ design.basePrice | number: '1.0-0' }}</p>
-        <p *ngIf="selectedFabricName">Fabric: {{ selectedFabricName }}</p>
-        <p *ngIf="sizeLabel">Size: {{ sizeLabel }}</p>
-        <p *ngFor="let addOn of selectedAddOns">
-          Add-on: {{ addOn.name }} (+{{ addOn.price | number: '1.0-0' }})
+        <p class="summary-title">
+          <strong>{{ design.title }}</strong>
+          @if (design.designer) {
+            <span class="muted"> by {{ design.designer.businessName }}</span>
+          }
         </p>
-        <p class="total">
-          Total: {{ design.currency }} {{ total | number: '1.0-0' }}
-        </p>
+        <dl class="amount-rows">
+          <div>
+            <dt>Base price</dt>
+            <dd>{{ design.basePrice | money: design.currency }}</dd>
+          </div>
+          @if (selectedFabric) {
+            <div>
+              <dt>Fabric: {{ selectedFabric.name }}</dt>
+              <dd>{{ selectedFabric.priceAdjustment | money: design.currency }}</dd>
+            </div>
+          }
+          @if (selectedSize) {
+            <div>
+              <dt>Size: {{ selectedSize.sizeLabel }}</dt>
+              <dd>{{ selectedSize.priceAdjustment | money: design.currency }}</dd>
+            </div>
+          }
+          @for (addOn of selectedAddOns; track addOn.id) {
+            <div>
+              <dt>{{ addOn.name }}</dt>
+              <dd>{{ addOn.price | money: design.currency }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Delivery</dt>
+            <dd>{{ deliveryFee ? (deliveryFee | money: design.currency) : 'Free' }}</dd>
+          </div>
+          <div class="total">
+            <dt>Total</dt>
+            <dd>{{ total | money: design.currency }}</dd>
+          </div>
+        </dl>
         <p class="note">
-          Delivery is added by Steeze when a courier is assigned.
+          Your payment stays in escrow until you confirm the delivery. If the
+          designer declines, you get it back in full.
         </p>
       </ion-card-content>
     </ion-card>
@@ -45,20 +71,25 @@
         <ion-card-title>Delivery address</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <p *ngIf="!addresses.length">
-          You have no saved addresses yet.
-        </p>
-        <ion-radio-group *ngIf="addresses.length" [(ngModel)]="selectedAddressId">
-          <ion-item *ngFor="let address of addresses">
-            <ion-label class="ion-text-wrap">
-              {{ address.label || 'Address' }} ·
-              {{ address.street }}, {{ address.city }}
-            </ion-label>
-            <ion-radio slot="end" [value]="address.id"></ion-radio>
-          </ion-item>
-        </ion-radio-group>
+        @if (!addresses.length) {
+          <p>Add an address so the courier knows where to bring your order.</p>
+        } @else {
+          <ion-radio-group [(ngModel)]="selectedAddressId">
+            @for (address of addresses; track address.id) {
+              <ion-item lines="none">
+                <ion-radio [value]="address.id" justify="start" labelPlacement="end">
+                  <span class="ion-text-wrap">
+                    <strong>{{ address.label || 'Address' }}</strong><br />
+                    {{ address.street }}, {{ address.city }}, {{ address.state }}
+                  </span>
+                </ion-radio>
+              </ion-item>
+            }
+          </ion-radio-group>
+        }
         <ion-button fill="clear" routerLink="/addresses">
-          Manage addresses
+          <ion-icon slot="start" name="location-outline"></ion-icon>
+          {{ addresses.length ? 'Manage addresses' : 'Add an address' }}
         </ion-button>
       </ion-card-content>
     </ion-card>
@@ -68,14 +99,16 @@
         <ion-card-title>Measurements</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <p *ngIf="measurementsLinked">
-          Your linked measurements will be attached to this order.
-        </p>
-        <p *ngIf="!measurementsLinked">
-          No measurements linked yet. The designer will need them to start work.
-        </p>
+        @if (measurementsLinked) {
+          <p>Your saved measurements will be attached to this order.</p>
+        } @else {
+          <p>
+            No measurements saved yet. Add them so the designer can start work
+            as soon as they accept.
+          </p>
+        }
         <ion-button fill="clear" routerLink="/measurements">
-          {{ measurementsLinked ? 'Update measurements' : 'Link measurements' }}
+          {{ measurementsLinked ? 'Review measurements' : 'Add measurements' }}
         </ion-button>
       </ion-card-content>
     </ion-card>
@@ -87,7 +120,9 @@
       <ion-card-content>
         <ion-textarea
           [(ngModel)]="specialInstructions"
-          placeholder="Special instructions for the designer"
+          placeholder="Notes for the designer, e.g. lining colour or length"
+          [autoGrow]="true"
+          [maxlength]="1000"
         ></ion-textarea>
       </ion-card-content>
     </ion-card>
@@ -95,10 +130,10 @@
     <ion-button
       class="primary"
       expand="block"
-      [disabled]="!selectedAddressId || isPlacing"
+      [disabled]="!selectedAddressId || isPlacing || isDesigner"
       (click)="placeOrder()"
     >
-      {{ isPlacing ? 'Placing order...' : 'Place order and pay' }}
+      {{ isPlacing ? 'Placing order...' : 'Place order and pay ' + (total | money: design.currency) }}
     </ion-button>
-  </ng-container>
+  }
 </ion-content>

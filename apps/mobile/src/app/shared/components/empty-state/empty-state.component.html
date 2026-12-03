@@ -1,4 +1,6 @@
 <div class="empty">
+  <ion-icon *ngIf="icon" [name]="icon" aria-hidden="true"></ion-icon>
   <h3>{{ title }}</h3>
   <p *ngIf="message">{{ message }}</p>
+  <div class="actions"><ng-content></ng-content></div>
 </div>

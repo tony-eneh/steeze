@@ -1,0 +1,39 @@
+.summary {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: 0 0 6px;
+  }
+}
+
+.summary-image {
+  width: 84px;
+  height: 104px;
+  flex: none;
+}
+
+.sub-heading {
+  font-size: 0.95rem;
+  margin: 12px 0 4px;
+}
+
+.instructions {
+  white-space: pre-line;
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #eae1d2;
+  vertical-align: middle;
+  margin-right: 4px;
+}
