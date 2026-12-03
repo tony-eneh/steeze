@@ -71,7 +71,11 @@ enum DevicePlatform {
 model User {
   id                 String           @id @default(uuid())
   email              String           @unique
-  passwordHash       String
+  // Null for accounts created through Google until the user sets a password
+  // with the reset flow.
+  passwordHash       String?
+  // Google's stable account id (the ID token's sub claim)
+  googleId           String?          @unique
   firstName          String
   lastName           String
   phone              String?

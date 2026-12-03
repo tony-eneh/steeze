@@ -13,6 +13,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
+import { GoogleAuthDto } from './dto/google-auth.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/types/authenticated-user';
@@ -45,6 +46,28 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  @Post('google')
+  @Throttle(CREDENTIAL_THROTTLE)
+  @ApiOperation({
+    summary: 'Sign in or sign up with a Google ID token',
+    description:
+      'Logs in the account linked to the Google identity or holding its ' +
+      'email, or creates one. role and the designer fields only apply when ' +
+      'an account is created.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Signed in; isNewUser tells sign up apart',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Invalid Google token or inactive account',
+  })
+  @ApiResponse({ status: 503, description: 'Google sign-in is not configured' })
+  async google(@Body() googleAuthDto: GoogleAuthDto) {
+    return this.authService.googleAuth(googleAuthDto);
   }
 
   @Post('refresh')

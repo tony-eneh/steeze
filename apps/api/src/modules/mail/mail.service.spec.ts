@@ -43,7 +43,11 @@ describe('MailService', () => {
     ).onModuleInit();
 
     expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ host: 'smtp.example.com', port: 587, auth: { user: 'u', pass: 'p' } }),
+      expect.objectContaining({
+        host: 'smtp.example.com',
+        port: 587,
+        auth: { user: 'u', pass: 'p' },
+      }),
     );
   });
 
@@ -64,7 +68,11 @@ describe('MailService', () => {
 
   it('honours EMAIL_FROM and EMAIL_REPLY_TO', async () => {
     const service = new MailService(
-      config({ RESEND_API_KEY: 're_test', EMAIL_FROM: 'A <a@x.com>', EMAIL_REPLY_TO: 'r@x.com' }),
+      config({
+        RESEND_API_KEY: 're_test',
+        EMAIL_FROM: 'A <a@x.com>',
+        EMAIL_REPLY_TO: 'r@x.com',
+      }),
     );
     service.onModuleInit();
 

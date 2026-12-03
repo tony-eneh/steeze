@@ -17,6 +17,8 @@ import {
 } from '../mail/mail.templates';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { GoogleAuthDto } from './dto/google-auth.dto';
+import { GoogleIdTokenVerifier } from './google-id-token.verifier';
 
 const PASSWORD_RESET_TTL_MINUTES = 30;
 const EMAIL_VERIFICATION_TTL_HOURS = 24;
@@ -30,6 +32,7 @@ export class AuthService {
     private jwtService: JwtService,
     private configService: ConfigService,
     private mailService: MailService,
+    private googleVerifier: GoogleIdTokenVerifier,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -130,6 +133,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // Accounts created through Google have no password until one is set with
+    // the reset flow. Registration already reveals which emails exist, so
+    // saying so here leaks nothing new.
+    if (!user.passwordHash) {
+      throw new UnauthorizedException(
+        'This account uses Google sign-in. Continue with Google, or reset your password to set one.',
+      );
+    }
+
     // Verify password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
@@ -155,6 +167,104 @@ export class AuthService {
       },
       ...tokens,
     };
+  }
+
+  /**
+   * One endpoint for Google sign up and login: the account linked to the
+   * Google identity, else the account holding its (Google verified) email,
+   * else a new account.
+   */
+  async googleAuth(dto: GoogleAuthDto) {
+    const identity = await this.googleVerifier.verify(dto.idToken);
+
+    if (!identity) {
+      throw new UnauthorizedException('Invalid Google token');
+    }
+
+    // Linking by email is only safe when Google vouches for the address.
+    if (!identity.emailVerified) {
+      throw new UnauthorizedException(
+        'Your Google email address is not verified',
+      );
+    }
+
+    const existing =
+      (await this.prisma.user.findUnique({
+        where: { googleId: identity.googleId },
+      })) ??
+      (await this.prisma.user.findFirst({
+        where: { email: { equals: identity.email, mode: 'insensitive' } },
+      }));
+
+    if (existing) {
+      if (!existing.isActive) {
+        throw new UnauthorizedException('Account is inactive');
+      }
+
+      // Another Google account already owns this Steeze account.
+      if (existing.googleId && existing.googleId !== identity.googleId) {
+        throw new UnauthorizedException(
+          'This email is linked to a different Google account',
+        );
+      }
+
+      const user =
+        existing.googleId && existing.isEmailVerified
+          ? existing
+          : await this.prisma.user.update({
+              where: { id: existing.id },
+              data: {
+                googleId: identity.googleId,
+                isEmailVerified: true,
+                avatarUrl: existing.avatarUrl ?? identity.avatarUrl,
+              },
+            });
+
+      const tokens = await this.generateTokens(user.id, user.email, user.role);
+      return { user: this.publicUser(user), isNewUser: false, ...tokens };
+    }
+
+    const role = dto.role ?? 'CUSTOMER';
+
+    if (
+      role === 'DESIGNER' &&
+      (!dto.businessName || !dto.shopAddress || !dto.shopCity || !dto.shopState)
+    ) {
+      throw new BadRequestException(
+        'Designer registration requires businessName, shopAddress, shopCity, and shopState',
+      );
+    }
+
+    const { firstName, lastName } = this.splitGoogleName(identity);
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: identity.email,
+        googleId: identity.googleId,
+        passwordHash: null,
+        role,
+        firstName,
+        lastName,
+        phone: dto.phone,
+        avatarUrl: identity.avatarUrl,
+        isEmailVerified: true,
+        ...(role === 'DESIGNER' && {
+          designerProfile: {
+            create: {
+              businessName: dto.businessName!,
+              slug: this.generateSlug(dto.businessName!),
+              bio: dto.bio,
+              shopAddress: dto.shopAddress!,
+              shopCity: dto.shopCity!,
+              shopState: dto.shopState!,
+            },
+          },
+        }),
+      },
+    });
+
+    const tokens = await this.generateTokens(user.id, user.email, user.role);
+    return { user: this.publicUser(user), isNewUser: true, ...tokens };
   }
 
   async refreshToken(refreshToken: string) {
@@ -352,6 +462,43 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
+    };
+  }
+
+  private publicUser(user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+  }) {
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+    };
+  }
+
+  /** Google may omit given/family names, so fall back to the full name or email. */
+  private splitGoogleName(identity: {
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    fullName?: string;
+  }): { firstName: string; lastName: string } {
+    if (identity.firstName) {
+      return {
+        firstName: identity.firstName,
+        lastName: identity.lastName ?? '',
+      };
+    }
+
+    const [first, ...rest] = (identity.fullName ?? '').trim().split(/\s+/);
+    return {
+      firstName: first || identity.email.split('@')[0],
+      lastName: rest.join(' '),
     };
   }
 

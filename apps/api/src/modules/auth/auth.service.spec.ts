@@ -7,6 +7,7 @@ import * as crypto from 'crypto';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { GoogleIdTokenVerifier } from './google-id-token.verifier';
 
 const hashOf = (token: string) =>
   crypto.createHash('sha256').update(token).digest('hex');
@@ -15,7 +16,12 @@ describe('AuthService', () => {
   let service: AuthService;
 
   const prismaMock = {
-    user: { findUnique: jest.fn(), update: jest.fn() },
+    user: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     passwordResetToken: {
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -34,6 +40,8 @@ describe('AuthService', () => {
   // The service queues mail rather than awaiting it, so requests never block
   // on an SMTP handshake.
   const mailMock = { send: jest.fn(), queue: jest.fn() };
+
+  const googleMock = { verify: jest.fn() };
 
   const configMock = {
     get: jest.fn((key: string) =>
@@ -57,6 +65,7 @@ describe('AuthService', () => {
         },
         { provide: ConfigService, useValue: configMock },
         { provide: MailService, useValue: mailMock },
+        { provide: GoogleIdTokenVerifier, useValue: googleMock },
       ],
     }).compile();
 
@@ -263,6 +272,200 @@ describe('AuthService', () => {
 
       expect(result.message).toBe('Email is already verified');
       expect(mailMock.queue).not.toHaveBeenCalled();
+    });
+  });
+  describe('googleAuth', () => {
+    const identity = {
+      googleId: 'google-sub-1',
+      email: 'ada@example.com',
+      emailVerified: true,
+      firstName: 'Ada',
+      lastName: 'Obi',
+      fullName: 'Ada Obi',
+      avatarUrl: 'https://example.com/ada.png',
+    };
+
+    const storedUser = {
+      id: 'user-1',
+      email: 'ada@example.com',
+      firstName: 'Ada',
+      lastName: 'Obi',
+      role: 'CUSTOMER',
+      isActive: true,
+      isEmailVerified: false,
+      googleId: null,
+      avatarUrl: null,
+      passwordHash: 'hash',
+    };
+
+    it('rejects a token Google does not vouch for', async () => {
+      googleMock.verify.mockResolvedValue(null);
+
+      await expect(service.googleAuth({ idToken: 'bad' })).rejects.toThrow(
+        'Invalid Google token',
+      );
+    });
+
+    it('rejects an unverified Google email', async () => {
+      googleMock.verify.mockResolvedValue({
+        ...identity,
+        emailVerified: false,
+      });
+
+      await expect(service.googleAuth({ idToken: 't' })).rejects.toThrow(
+        'not verified',
+      );
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('links Google to an existing password account with the same email', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(storedUser);
+      prismaMock.user.update.mockResolvedValue({
+        ...storedUser,
+        googleId: identity.googleId,
+        isEmailVerified: true,
+      });
+
+      const result = await service.googleAuth({
+        idToken: 't',
+        role: 'DESIGNER',
+      });
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          googleId: 'google-sub-1',
+          isEmailVerified: true,
+          avatarUrl: identity.avatarUrl,
+        },
+      });
+      expect(prismaMock.user.create).not.toHaveBeenCalled();
+      expect(result.isNewUser).toBe(false);
+      expect(result.user.role).toBe('CUSTOMER');
+    });
+
+    it('refuses an account already linked to another Google identity', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue({
+        ...storedUser,
+        googleId: 'someone-else',
+      });
+
+      await expect(service.googleAuth({ idToken: 't' })).rejects.toThrow(
+        'different Google account',
+      );
+    });
+
+    it('refuses an inactive account', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue({
+        ...storedUser,
+        googleId: identity.googleId,
+        isActive: false,
+      });
+
+      await expect(service.googleAuth({ idToken: 't' })).rejects.toThrow(
+        'inactive',
+      );
+    });
+
+    it('creates a verified customer without a password for a new Google user', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(null);
+      prismaMock.user.create.mockImplementation(({ data }) =>
+        Promise.resolve({ id: 'new-user', ...data }),
+      );
+
+      const result = await service.googleAuth({ idToken: 't' });
+
+      const { data } = prismaMock.user.create.mock.calls[0][0];
+      expect(data).toMatchObject({
+        email: 'ada@example.com',
+        googleId: 'google-sub-1',
+        passwordHash: null,
+        role: 'CUSTOMER',
+        firstName: 'Ada',
+        lastName: 'Obi',
+        isEmailVerified: true,
+      });
+      expect(data.designerProfile).toBeUndefined();
+      expect(result.isNewUser).toBe(true);
+    });
+
+    it('creates the designer profile with a new Google designer', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(null);
+      prismaMock.user.create.mockImplementation(({ data }) =>
+        Promise.resolve({ id: 'new-user', ...data }),
+      );
+
+      await service.googleAuth({
+        idToken: 't',
+        role: 'DESIGNER',
+        businessName: 'Ada Couture',
+        shopAddress: '1 Allen Avenue',
+        shopCity: 'Ikeja',
+        shopState: 'Lagos',
+      });
+
+      const { data } = prismaMock.user.create.mock.calls[0][0];
+      expect(data.role).toBe('DESIGNER');
+      expect(data.designerProfile.create).toMatchObject({
+        businessName: 'Ada Couture',
+        slug: 'ada-couture',
+        shopCity: 'Ikeja',
+      });
+    });
+
+    it('requires the shop details for a new Google designer', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.googleAuth({ idToken: 't', role: 'DESIGNER' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prismaMock.user.create).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the full name when Google sends no given name', async () => {
+      googleMock.verify.mockResolvedValue({
+        ...identity,
+        firstName: undefined,
+        lastName: undefined,
+        fullName: 'Chidi Ada Okoro',
+      });
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(null);
+      prismaMock.user.create.mockImplementation(({ data }) =>
+        Promise.resolve({ id: 'new-user', ...data }),
+      );
+
+      await service.googleAuth({ idToken: 't' });
+
+      const { data } = prismaMock.user.create.mock.calls[0][0];
+      expect(data.firstName).toBe('Chidi');
+      expect(data.lastName).toBe('Ada Okoro');
+    });
+  });
+
+  describe('login', () => {
+    it('tells a Google-only account to use Google', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'ada@example.com',
+        passwordHash: null,
+        isActive: true,
+      });
+
+      await expect(
+        service.login({ email: 'ada@example.com', password: 'whatever1' }),
+      ).rejects.toThrow('Google sign-in');
     });
   });
 });
