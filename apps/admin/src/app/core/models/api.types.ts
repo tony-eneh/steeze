@@ -179,8 +179,8 @@ export interface DesignerProfile {
   bannerUrl: string | null;
   verificationNotes: string | null;
   bankName?: string | null;
+  bankCode?: string | null;
   accountName?: string | null;
-  accountNumber?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -220,16 +220,36 @@ export interface DesignImage {
   isPrimary?: boolean;
 }
 
-/** An item of the public `GET /designs` list. */
-export interface DesignSummary {
+/** A design as `GET /admin/designers/:id` lists it: drafts and deactivated ones included. */
+export interface AdminDesign {
   id: string;
   title: string;
   category: string;
   gender: string | null;
   basePrice: Money;
   isPublished: boolean;
+  isActive: boolean;
   createdAt: string;
   images: DesignImage[];
+  _count?: { orders: number };
+}
+
+/** `GET /admin/designers/:id`: the payout account comes masked. */
+export interface DesignerDetail extends DesignerProfile {
+  accountNumberMasked: string | null;
+  user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    phone: string | null;
+    avatarUrl: string | null;
+    isActive: boolean;
+    isEmailVerified: boolean;
+    createdAt: string;
+  };
+  designs: AdminDesign[];
+  _count: { ordersAsDesigner: number; withdrawals: number };
 }
 
 // ─── Orders ─────────────────────────────────────────────
@@ -452,11 +472,14 @@ export type WithdrawalAction = 'approve' | 'reject' | 'mark-paid';
 // ─── Settings and ratings ──────────────────────────────
 
 export interface PlatformSetting {
-  id: string;
+  /** Null for a known setting never saved on this database. */
+  id: string | null;
   key: string;
   value: string;
-  updatedAt: string;
+  updatedAt: string | null;
   updatedBy?: string | null;
+  /** True when the value is the API's built-in default (never saved). */
+  isDefault?: boolean;
 }
 
 export interface Rating {

@@ -5,7 +5,7 @@ import {
   ActionResult,
   AutoConfirmResult,
   DashboardStats,
-  DesignSummary,
+  DesignerDetail,
   DesignerProfile,
   DesignerSummary,
   OrderAction,
@@ -69,10 +69,14 @@ export class AdminApiService {
 
   // ─── Orders (flat lists) ────────────────────────────
 
-  listOrders(query: PageQuery & { status?: OrderStatus | ''; search?: string } = {}): Observable<Paged<OrderSummary>> {
+  listOrders(
+    query: PageQuery & { status?: OrderStatus | ''; search?: string; designerId?: string; customerId?: string } = {}
+  ): Observable<Paged<OrderSummary>> {
     return this.api.getPage<OrderSummary>('orders', {
       status: query.status,
       search: query.search?.trim(),
+      designerId: query.designerId,
+      customerId: query.customerId,
       page: query.page ?? 1,
       limit: query.limit ?? 20
     });
@@ -176,14 +180,9 @@ export class AdminApiService {
     });
   }
 
-  /** Public list: only published designs of verified, active designers. */
-  listDesignerDesigns(designerProfileId: string, query: PageQuery = {}): Observable<Paged<DesignSummary>> {
-    return this.api.getPage<DesignSummary>('designs', {
-      designerId: designerProfileId,
-      sortBy: 'newest',
-      page: query.page ?? 1,
-      limit: query.limit ?? 12
-    });
+  /** One designer with every design (drafts included) and a masked payout account. */
+  getDesigner(designerProfileId: string): Observable<DesignerDetail> {
+    return this.api.getData(`admin/designers/${designerProfileId}`);
   }
 
   // ─── Settings ───────────────────────────────────────

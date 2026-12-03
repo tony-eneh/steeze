@@ -1,0 +1,131 @@
+<a class="back-link" routerLink="/designers"><mat-icon>arrow_back</mat-icon> Designers</a>
+
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+} @else if (error && !designer) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (designer) {
+  <div class="page-header">
+    <div>
+      <h2>{{ designer.businessName }}</h2>
+      <p class="muted chips">
+        <app-status-chip [status]="designer.isVerified ? 'VERIFIED' : 'UNVERIFIED'" kind="generic"></app-status-chip>
+        <app-status-chip [status]="designer.user.isActive ? 'ACTIVE' : 'INACTIVE'" kind="generic"></app-status-chip>
+        <app-copy-id [value]="designer.id" label="Designer ID"></app-copy-id>
+      </p>
+    </div>
+    <div class="row-actions">
+      @if (designer.isVerified) {
+        <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="decide(false)">Revoke verification</button>
+      } @else {
+        <button mat-flat-button color="primary" type="button" [disabled]="busy" (click)="decide(true)">Verify designer</button>
+        <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="decide(false)">Decline</button>
+      }
+      <a mat-stroked-button routerLink="/ratings" [queryParams]="{ userId: designer.user.id }">Ratings received</a>
+      <button
+        mat-stroked-button
+        type="button"
+        [color]="designer.user.isActive ? 'warn' : 'primary'"
+        [disabled]="busy"
+        (click)="toggleActive()"
+      >
+        {{ designer.user.isActive ? 'Deactivate account' : 'Reactivate account' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <section class="panel">
+      <h3>Shop</h3>
+      <dl class="facts">
+        <dt>Business</dt>
+        <dd>{{ designer.businessName }} <span class="muted small">/{{ designer.slug }}</span></dd>
+        <dt>Address</dt>
+        <dd>{{ designer.shopAddress }}<br />{{ designer.shopCity }}, {{ designer.shopState }}</dd>
+        <dt>Rating</dt>
+        <dd>{{ designer.averageRating | number: '1.1-1' }} from {{ designer.totalCompletedOrders }} completed orders</dd>
+        <dt>Orders</dt>
+        <dd>{{ designer._count.ordersAsDesigner }} received</dd>
+        <dt>Designs</dt>
+        <dd>{{ designer.designs.length }} ({{ publishedCount }} published)</dd>
+        <dt>Joined</dt>
+        <dd>{{ designer.createdAt | date: 'd MMM y' }}</dd>
+      </dl>
+      @if (designer.bio) {
+        <p class="bio">{{ designer.bio }}</p>
+      }
+    </section>
+
+    <section class="panel">
+      <h3>Owner</h3>
+      <dl class="facts">
+        <dt>Name</dt>
+        <dd><a [routerLink]="['/users', designer.user.id]">{{ designer.user.firstName }} {{ designer.user.lastName }}</a></dd>
+        <dt>Email</dt>
+        <dd>
+          {{ designer.user.email }}
+          <span class="muted small">({{ designer.user.isEmailVerified ? 'verified' : 'not verified' }})</span>
+        </dd>
+        <dt>Phone</dt>
+        <dd>{{ designer.user.phone || 'Not given' }}</dd>
+        <dt>Account since</dt>
+        <dd>{{ designer.user.createdAt | date: 'd MMM y' }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h3>Verification and payouts</h3>
+      <dl class="facts">
+        <dt>Status</dt>
+        <dd><app-status-chip [status]="designer.isVerified ? 'VERIFIED' : 'UNVERIFIED'" kind="generic"></app-status-chip></dd>
+        <dt>Notes to designer</dt>
+        <dd class="pre">{{ designer.verificationNotes || 'None' }}</dd>
+        <dt>Payout account</dt>
+        <dd>
+          @if (designer.accountName) {
+            {{ designer.accountName }}<br />
+            <span class="muted small">{{ designer.bankName }} · {{ designer.accountNumberMasked }}</span>
+          } @else {
+            Not added yet
+          }
+        </dd>
+        <dt>Withdrawals</dt>
+        <dd>
+          {{ designer._count.withdrawals }}
+          @if (designer._count.withdrawals) {
+            <a class="small" routerLink="/payouts">(Payouts)</a>
+          }
+        </dd>
+      </dl>
+    </section>
+
+    <app-person-orders title="Orders received" [designerId]="designer.id"></app-person-orders>
+  </div>
+
+  <section class="panel designs-panel">
+    <h3>Designs</h3>
+    <p class="muted small">Every design, including drafts and deactivated ones. Customers only see published designs of verified shops.</p>
+    <div class="designs">
+      @for (design of designer.designs; track design.id) {
+        <figure class="design-card" [class.dimmed]="designStatus(design) !== 'PUBLISHED'">
+          @if (design.images[0]; as image) {
+            <img [src]="image.url" [alt]="image.altText || design.title" loading="lazy" />
+          } @else {
+            <div class="no-image"><mat-icon>checkroom</mat-icon></div>
+          }
+          <figcaption>
+            <app-status-chip [status]="designStatus(design)" kind="generic"></app-status-chip>
+            <strong>{{ design.title }}</strong>
+            <span class="muted small">{{ design.category }} · from {{ design.basePrice | naira }}</span>
+            <span class="muted small">{{ design._count?.orders ?? 0 }} orders · added {{ design.createdAt | date: 'd MMM y' }}</span>
+          </figcaption>
+        </figure>
+      } @empty {
+        <p class="muted">No designs yet.</p>
+      }
+    </div>
+  </section>
+}

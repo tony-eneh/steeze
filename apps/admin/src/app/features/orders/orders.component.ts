@@ -50,6 +50,9 @@ export class OrdersComponent implements OnInit {
 
   orders: OrderSummary[] = [];
   meta: PaginationMeta = { page: 1, limit: 20, total: 0, totalPages: 0 };
+  /** Set when the list is narrowed to one designer (profile id) or one customer (user id). */
+  designerId = '';
+  customerId = '';
   isLoading = true;
   error = '';
 
@@ -70,6 +73,8 @@ export class OrdersComponent implements OnInit {
       if (this.searchControl.value.trim() !== search) {
         this.searchControl.setValue(search, { emitEvent: false });
       }
+      this.designerId = params.get('designerId') ?? '';
+      this.customerId = params.get('customerId') ?? '';
       this.load(status, search, readPage(params), readLimit(params));
     });
 
@@ -80,6 +85,23 @@ export class OrdersComponent implements OnInit {
     this.searchControl.valueChanges
       .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((search) => patchQuery(this.router, this.route, { search: search.trim() || null, page: null }));
+  }
+
+  /** Who the person filter is for, taken from the rows (every row matches it). */
+  get personFilterLabel(): string {
+    const first = this.orders[0];
+    if (this.designerId) {
+      return `Designer: ${first?.designer.businessName ?? 'selected designer'}`;
+    }
+    return `Customer: ${first ? `${first.customer.firstName} ${first.customer.lastName}` : 'selected customer'}`;
+  }
+
+  get personLink(): string[] {
+    return this.designerId ? ['/designers', this.designerId] : ['/users', this.customerId];
+  }
+
+  clearPersonFilter(): void {
+    patchQuery(this.router, this.route, { designerId: null, customerId: null, page: null });
   }
 
   onPage(event: PageEvent): void {
@@ -99,7 +121,16 @@ export class OrdersComponent implements OnInit {
     this.request?.unsubscribe();
     this.isLoading = true;
     this.error = '';
-    this.request = this.adminApi.listOrders({ status, search, page, limit }).subscribe({
+    this.request = this.adminApi
+      .listOrders({
+        status,
+        search,
+        page,
+        limit,
+        designerId: this.designerId || undefined,
+        customerId: this.customerId || undefined
+      })
+      .subscribe({
       next: (response) => {
         this.orders = response.data;
         this.meta = response.meta;

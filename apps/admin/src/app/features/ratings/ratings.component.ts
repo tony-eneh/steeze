@@ -18,7 +18,7 @@ import { readApiError } from '../../shared/utils/api-error';
 import { PAGE_SIZES, pagePatch, patchQuery, readLimit, readPage } from '../../shared/utils/list-query';
 
 type Person = Pick<UserSummary, 'id' | 'firstName' | 'lastName' | 'email' | 'role'> & {
-  designerProfile?: { businessName: string; averageRating: number | null } | null;
+  designerProfile?: { id: string; businessName: string; averageRating: number | null } | null;
 };
 
 @Component({
@@ -112,17 +112,14 @@ export class RatingsComponent implements OnInit {
     patchQuery(this.router, this.route, pagePatch(event));
   }
 
-  /** The designer profile's running average, else the average the API reports for the ratings returned. */
+  /** The API's average across every rating the person has received. */
   get average(): number | null {
-    const designerAverage = this.selected?.designerProfile?.averageRating;
-    if (designerAverage !== undefined && designerAverage !== null && this.selected?.role === 'DESIGNER') {
-      return designerAverage;
-    }
     return this.meta.total > 0 ? this.meta.averageRating ?? null : null;
   }
 
-  get averageIsPartial(): boolean {
-    return this.selected?.role !== 'DESIGNER' && this.meta.totalPages > 1;
+  get personLink(): string[] {
+    const profile = this.selected?.designerProfile;
+    return profile ? ['/designers', profile.id] : ['/users', this.selected?.id ?? ''];
   }
 
   retry(): void {

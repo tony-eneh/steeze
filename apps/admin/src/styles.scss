@@ -418,3 +418,27 @@ dl.facts {
     margin: 0.35rem 0 0;
   }
 }
+
+.header-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.address {
+  margin: 0 0 0.75rem;
+}
+
+.person-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.5rem 0 1rem;
+
+  .status-pill {
+    text-decoration: none;
+    font-size: 0.85rem;
+  }
+}

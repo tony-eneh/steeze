@@ -37,7 +37,7 @@
   <section class="panel summary">
     <div>
       <h3>
-        <a [routerLink]="[selected.role === 'DESIGNER' ? '/designers' : '/users', selected.id]">
+        <a [routerLink]="personLink">
           {{ selected.designerProfile?.businessName ?? selected.firstName + ' ' + selected.lastName }}
         </a>
       </h3>
@@ -47,7 +47,7 @@
       <span class="average">{{ average !== null ? (average | number: '1.1-1') : 'No ratings' }}</span>
       @if (average !== null) {
         <span class="muted small">
-          average of {{ meta.total }} rating{{ meta.total === 1 ? '' : 's' }}{{ averageIsPartial ? ' (this page only)' : '' }}
+          average of {{ meta.total }} rating{{ meta.total === 1 ? '' : 's' }}
         </span>
       }
     </div>

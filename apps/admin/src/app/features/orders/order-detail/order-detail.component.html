@@ -90,7 +90,7 @@
       <h3>Designer</h3>
       <dl class="facts">
         <dt>Shop</dt>
-        <dd><a [routerLink]="['/designers', order.designer.userId]">{{ order.designer.businessName }}</a></dd>
+        <dd><a [routerLink]="['/designers', order.designer.id]">{{ order.designer.businessName }}</a></dd>
         <dt>Phone</dt>
         <dd>{{ order.designer.user.phone || 'Not given' }}</dd>
         <dt>Pickup from</dt>
