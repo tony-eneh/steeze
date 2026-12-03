@@ -3,8 +3,21 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { ApiResponse } from '../models/api.types';
+import { ApiResponse, Paged, PaginationMeta } from '../models/api.types';
 
+export type QueryParams = Record<string, string | number | boolean | undefined | null>;
+
+/**
+ * Thin wrapper over HttpClient for the Steeze API.
+ *
+ * Envelope rule (see apps/api/src/common/interceptors/transform.interceptor.ts):
+ * - most endpoints answer `{ success, data, message }`: use `getData`.
+ * - `/orders`, `/returns`, `/payouts/withdrawals`, `/designs` and
+ *   `/ratings/users/:id` answer a FLAT list `{ success, data: [], meta }`:
+ *   use `getPage`.
+ * - `/admin/*` lists are NESTED `{ success, data: { data: [], meta } }`:
+ *   use `getData<Paged<T>>`.
+ */
 @Injectable({
   providedIn: 'root'
 })
@@ -13,15 +26,27 @@ export class ApiService {
 
   constructor(private http: HttpClient) {}
 
-  get<T>(path: string, params?: Record<string, string | number | boolean | undefined | null>): Observable<ApiResponse<T>> {
-    const httpParams = this.toParams(params);
+  get<T>(path: string, params?: QueryParams): Observable<ApiResponse<T>> {
     return this.http.get<ApiResponse<T>>(`${this.baseUrl}/${path}`, {
-      params: httpParams
+      params: this.toParams(params)
     });
   }
 
-  getData<T>(path: string, params?: Record<string, string | number | boolean | undefined | null>): Observable<T> {
+  getData<T>(path: string, params?: QueryParams): Observable<T> {
     return this.get<T>(path, params).pipe(map((response) => response.data));
+  }
+
+  /** A flat list: `body.data` is the array and `body.meta` the pagination. */
+  getPage<T, M extends PaginationMeta = PaginationMeta>(
+    path: string,
+    params?: QueryParams
+  ): Observable<Paged<T, M>> {
+    return this.get<T[]>(path, params).pipe(
+      map((response) => ({
+        data: response.data ?? [],
+        meta: (response.meta ?? emptyMeta(response.data?.length ?? 0)) as M
+      }))
+    );
   }
 
   post<T>(path: string, body: unknown): Observable<ApiResponse<T>> {
@@ -40,9 +65,7 @@ export class ApiService {
     return this.patch<T>(path, body).pipe(map((response) => response.data));
   }
 
-  private toParams(
-    params?: Record<string, string | number | boolean | undefined | null>
-  ): HttpParams | undefined {
+  private toParams(params?: QueryParams): HttpParams | undefined {
     if (!params) {
       return undefined;
     }
@@ -58,4 +81,8 @@ export class ApiService {
 
     return httpParams;
   }
+}
+
+function emptyMeta(count: number): PaginationMeta {
+  return { page: 1, limit: count, total: count, totalPages: 1 };
 }

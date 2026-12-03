@@ -7,7 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AdminApiService } from '../../core/services/admin-api.service';
-import { RatingSummary } from '../../core/models/api.types';
+import { Rating } from '../../core/models/api.types';
 
 @Component({
   selector: 'app-ratings',
@@ -26,7 +26,7 @@ import { RatingSummary } from '../../core/models/api.types';
 })
 export class RatingsComponent {
   readonly userIdControl = new FormControl('', [Validators.required]);
-  ratings: RatingSummary[] = [];
+  ratings: Rating[] = [];
   isLoading = false;
 
   constructor(private adminApi: AdminApiService) {}
