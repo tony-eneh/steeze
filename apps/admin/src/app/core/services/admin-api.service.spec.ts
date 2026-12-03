@@ -52,6 +52,30 @@ describe('AdminApiService', () => {
     expect(designer).toEqual({ id: 'd1', designs: [], accountNumberMasked: '••••6789' });
   });
 
+  it('reads the flat moderation list of ratings with filters', () => {
+    let result: unknown;
+    service.listRatings({ maxScore: 2, search: ' rude ' }).subscribe((r) => (result = r));
+    const call = backend.expectOne((req) => req.url === `${api}/ratings`);
+    expect(call.request.params.get('maxScore')).toBe('2');
+    expect(call.request.params.get('search')).toBe('rude');
+    call.flush({ success: true, data: [{ id: 'r1' }], meta });
+    expect(result).toEqual({ data: [{ id: 'r1' }], meta });
+  });
+
+  it('removes a rating with an optional reason in the DELETE body', () => {
+    service.removeRating('r1', 'Personal details').subscribe();
+    service.removeRating('r2').subscribe();
+
+    const withReason = backend.expectOne(`${api}/ratings/r1`);
+    expect(withReason.request.method).toBe('DELETE');
+    expect(withReason.request.body).toEqual({ reason: 'Personal details' });
+    withReason.flush({ success: true, message: 'Rating removed' });
+
+    const without = backend.expectOne(`${api}/ratings/r2`);
+    expect(without.request.body).toEqual({});
+    without.flush({ success: true, message: 'Rating removed' });
+  });
+
   it('leaves empty filters out of the query', () => {
     service.listReturns({ status: '' }).subscribe();
     const call = backend.expectOne((req) => req.url === `${api}/returns`);
