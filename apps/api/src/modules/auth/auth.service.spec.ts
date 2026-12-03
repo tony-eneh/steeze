@@ -34,8 +34,13 @@ describe('AuthService', () => {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    designerProfile: {
+      findUnique: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
+
+  const jwtMock = { signAsync: jest.fn(), verify: jest.fn() };
 
   // The service queues mail rather than awaiting it, so requests never block
   // on an SMTP handshake.
@@ -52,6 +57,7 @@ describe('AuthService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     prismaMock.$transaction.mockResolvedValue([]);
+    prismaMock.designerProfile.findUnique.mockResolvedValue(null);
     mailMock.send.mockResolvedValue(true);
     mailMock.queue.mockReturnValue(undefined);
 
@@ -59,10 +65,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prismaMock },
-        {
-          provide: JwtService,
-          useValue: { signAsync: jest.fn(), verify: jest.fn() },
-        },
+        { provide: JwtService, useValue: jwtMock },
         { provide: ConfigService, useValue: configMock },
         { provide: MailService, useValue: mailMock },
         { provide: GoogleIdTokenVerifier, useValue: googleMock },
@@ -74,7 +77,7 @@ describe('AuthService', () => {
 
   describe('forgotPassword', () => {
     it('returns the same response for an unknown email and sends nothing', async () => {
-      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(null);
 
       const result = await service.forgotPassword('nobody@example.com');
 
@@ -86,7 +89,7 @@ describe('AuthService', () => {
     });
 
     it('returns the same response for a known email', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
         id: 'user-1',
         email: 'someone@example.com',
         firstName: 'Ada',
@@ -102,7 +105,7 @@ describe('AuthService', () => {
     });
 
     it('stores only the hash of the emailed token', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
         id: 'user-1',
         email: 'someone@example.com',
         firstName: 'Ada',
@@ -121,7 +124,7 @@ describe('AuthService', () => {
     });
 
     it('retires outstanding tokens so only the newest link works', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
         id: 'user-1',
         email: 'someone@example.com',
         firstName: 'Ada',
@@ -138,7 +141,7 @@ describe('AuthService', () => {
     });
 
     it('does not send to a deactivated account', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
         id: 'user-1',
         email: 'someone@example.com',
         firstName: 'Ada',
@@ -318,10 +321,13 @@ describe('AuthService', () => {
       expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
     });
 
-    it('links Google to an existing password account with the same email', async () => {
+    it('links Google to a verified password account and keeps its password', async () => {
       googleMock.verify.mockResolvedValue(identity);
       prismaMock.user.findUnique.mockResolvedValue(null);
-      prismaMock.user.findFirst.mockResolvedValue(storedUser);
+      prismaMock.user.findFirst.mockResolvedValue({
+        ...storedUser,
+        isEmailVerified: true,
+      });
       prismaMock.user.update.mockResolvedValue({
         ...storedUser,
         googleId: identity.googleId,
@@ -344,6 +350,57 @@ describe('AuthService', () => {
       expect(prismaMock.user.create).not.toHaveBeenCalled();
       expect(result.isNewUser).toBe(false);
       expect(result.user.role).toBe('CUSTOMER');
+    });
+
+    it('takes over an unverified password account: the password and its sessions stop working', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(storedUser);
+      prismaMock.user.update.mockResolvedValue({
+        ...storedUser,
+        googleId: identity.googleId,
+        isEmailVerified: true,
+        passwordHash: null,
+      });
+
+      await service.googleAuth({ idToken: 't' });
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          googleId: 'google-sub-1',
+          isEmailVerified: true,
+          avatarUrl: identity.avatarUrl,
+          passwordHash: null,
+          tokenVersion: { increment: 1 },
+        },
+      });
+    });
+
+    it('suffixes the designer slug when the business name is taken', async () => {
+      googleMock.verify.mockResolvedValue(identity);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.findFirst.mockResolvedValue(null);
+      prismaMock.designerProfile.findUnique
+        .mockResolvedValueOnce({ id: 'someone-else' })
+        .mockResolvedValue(null);
+      prismaMock.user.create.mockImplementation(({ data }) =>
+        Promise.resolve({ id: 'new-user', ...data }),
+      );
+
+      await service.googleAuth({
+        idToken: 't',
+        role: 'DESIGNER',
+        businessName: 'Ada Couture',
+        shopAddress: '1 Allen Avenue',
+        shopCity: 'Ikeja',
+        shopState: 'Lagos',
+      });
+
+      const { data } = prismaMock.user.create.mock.calls[0][0];
+      expect(data.designerProfile.create.slug).toMatch(
+        /^ada-couture-[a-f0-9]{6}$/,
+      );
     });
 
     it('refuses an account already linked to another Google identity', async () => {
@@ -456,7 +513,7 @@ describe('AuthService', () => {
 
   describe('login', () => {
     it('tells a Google-only account to use Google', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
+      prismaMock.user.findFirst.mockResolvedValue({
         id: 'user-1',
         email: 'ada@example.com',
         passwordHash: null,
@@ -466,6 +523,91 @@ describe('AuthService', () => {
       await expect(
         service.login({ email: 'ada@example.com', password: 'whatever1' }),
       ).rejects.toThrow('Google sign-in');
+    });
+  });
+
+  describe('refreshToken', () => {
+    const user = {
+      id: 'user-1',
+      email: 'ada@example.com',
+      role: 'CUSTOMER',
+      isActive: true,
+      tokenVersion: 2,
+    };
+
+    it('accepts a token issued at the current version', async () => {
+      jwtMock.verify.mockReturnValue({ sub: 'user-1', ver: 2 });
+      prismaMock.user.findUnique.mockResolvedValue(user);
+      jwtMock.signAsync.mockResolvedValue('signed');
+
+      await expect(service.refreshToken('t')).resolves.toEqual({
+        accessToken: 'signed',
+        refreshToken: 'signed',
+      });
+    });
+
+    it('rejects a token issued before the version was bumped', async () => {
+      jwtMock.verify.mockReturnValue({ sub: 'user-1', ver: 1 });
+      prismaMock.user.findUnique.mockResolvedValue(user);
+
+      await expect(service.refreshToken('t')).rejects.toThrow(
+        'Invalid refresh token',
+      );
+    });
+
+    it('treats a token from before versioning as version 0', async () => {
+      jwtMock.verify.mockReturnValue({ sub: 'user-1' });
+      prismaMock.user.findUnique.mockResolvedValue({
+        ...user,
+        tokenVersion: 0,
+      });
+      jwtMock.signAsync.mockResolvedValue('signed');
+
+      await expect(service.refreshToken('t')).resolves.toBeDefined();
+    });
+  });
+
+  describe('changePassword', () => {
+    it('requires the current password when one is set', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        isActive: true,
+        passwordHash: await bcrypt.hash('OldPassword1', 4),
+      });
+
+      await expect(
+        service.changePassword('user-1', {
+          currentPassword: 'wrong-one',
+          newPassword: 'NewPassword1',
+        }),
+      ).rejects.toThrow('Current password is incorrect');
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    it('lets a Google-only account set a first password and signs other devices out', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        isActive: true,
+        passwordHash: null,
+      });
+      prismaMock.user.update.mockResolvedValue({
+        id: 'user-1',
+        email: 'ada@example.com',
+        role: 'CUSTOMER',
+        tokenVersion: 1,
+      });
+      jwtMock.signAsync.mockResolvedValue('signed');
+
+      const result = await service.changePassword('user-1', {
+        newPassword: 'NewPassword1',
+      });
+
+      const { data } = prismaMock.user.update.mock.calls[0][0];
+      expect(data.tokenVersion).toEqual({ increment: 1 });
+      expect(await bcrypt.compare('NewPassword1', data.passwordHash)).toBe(
+        true,
+      );
+      expect(result.refreshToken).toBe('signed');
     });
   });
 });
