@@ -6,11 +6,12 @@ import { AppDownloadComponent } from '../../components/app-download.component';
 import { DownloadButtonComponent } from '../../components/download-button.component';
 import { FeaturedDesignersComponent } from '../../components/featured-designers.component';
 import { IconComponent } from '../../components/icon.component';
+import { ReleaseMetaComponent } from '../../components/release-meta.component';
 
 @Component({
   standalone: true,
   selector: 'app-home-page',
-  imports: [RouterLink, AppDownloadComponent, DownloadButtonComponent, FeaturedDesignersComponent, IconComponent],
+  imports: [RouterLink, AppDownloadComponent, DownloadButtonComponent, FeaturedDesignersComponent, IconComponent, ReleaseMetaComponent],
   templateUrl: './home.page.html'
 })
 export class HomePage {

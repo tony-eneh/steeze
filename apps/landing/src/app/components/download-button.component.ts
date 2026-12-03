@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { NgClass } from '@angular/common';
-import { environment } from '../../environments/environment';
+import { APP_RELEASE } from '../core/app-release';
 import { IconComponent } from './icon.component';
 
 /**
@@ -18,7 +18,7 @@ import { IconComponent } from './icon.component';
       download="steeze.apk"
       rel="noopener"
       [ngClass]="classes"
-      aria-label="Download the Steeze app for Android (APK)"
+      [attr.aria-label]="'Download the Steeze app for Android (APK, version ' + version + ')'"
     >
       <app-icon name="download" [size]="compact ? 18 : 22" />
       @if (compact) {
@@ -36,7 +36,8 @@ export class DownloadButtonComponent {
   @Input() tone: 'indigo' | 'marigold' = 'indigo';
   @Input() compact = false;
 
-  readonly apkUrl = environment.apkUrl;
+  readonly apkUrl = APP_RELEASE.url;
+  readonly version = APP_RELEASE.version;
 
   get classes(): string {
     const base = this.tone === 'marigold' ? 'btn-accent' : 'btn-primary';

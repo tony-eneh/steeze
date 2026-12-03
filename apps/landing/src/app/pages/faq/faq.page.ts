@@ -1,7 +1,9 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { APP_RELEASE, APP_RELEASE_DATE, APP_RELEASE_SIZE } from '../../core/app-release';
 import { SeoService } from '../../core/seo.service';
 import { SettingsService } from '../../core/settings.service';
+import { DownloadButtonComponent } from '../../components/download-button.component';
 import { IconComponent } from '../../components/icon.component';
 import { PageHeaderComponent } from '../../components/page-header.component';
 
@@ -15,11 +17,23 @@ interface FaqGroup {
 @Component({
   standalone: true,
   selector: 'app-faq-page',
-  imports: [RouterLink, IconComponent, PageHeaderComponent],
+  imports: [RouterLink, DownloadButtonComponent, IconComponent, PageHeaderComponent],
   templateUrl: './faq.page.html'
 })
 export class FaqPage {
   private readonly settings = inject(SettingsService);
+
+  readonly release = APP_RELEASE;
+  readonly releaseSize = APP_RELEASE_SIZE;
+  readonly releaseDate = APP_RELEASE_DATE;
+
+  readonly installSteps = [
+    'On your Android phone, tap any "Download for Android" button. If your browser warns that this type of file can harm your device, choose Download anyway.',
+    'Open the downloaded file from the notification or your Downloads folder.',
+    'If Android says your browser is not allowed to install unknown apps, tap Settings, turn on "Allow from this source", then go back.',
+    'Tap Install. If Google Play Protect warns that it does not recognise the app, choose More details, then Install anyway (the wording varies between phones). It warns because Steeze is not on the Play Store yet.',
+    'Open Steeze and sign in, or create an account.'
+  ];
 
   readonly groups = computed<FaqGroup[]>(() => {
     const calendarWindow = this.settings.calendarWindow();
@@ -100,11 +114,15 @@ export class FaqPage {
         items: [
           {
             q: 'Where do I get the Steeze app?',
-            a: 'Download the Android app straight from this site with any of the "Download for Android" buttons. It needs Android 7.0 or later.'
+            a: `Download it from this site with any of the "Download for Android" buttons. It is free and needs Android ${APP_RELEASE.minAndroid} or later. The current version is ${APP_RELEASE.version} (${APP_RELEASE_SIZE}, updated ${APP_RELEASE_DATE}).`
           },
           {
-            q: 'Android says the file might be harmful or blocks the install. What do I do?',
-            a: 'The app is installed from an APK file rather than an app store, so Android asks before installing it. Open the downloaded file, and if prompted, allow your browser to install unknown apps, then return and tap Install.'
+            q: 'Android or Play Protect warns me about the file. What do I do?',
+            a: 'Steeze is installed from an APK file because it is not on the Play Store yet, so Android asks before installing it and Google Play Protect may say it does not recognise the app. Follow "Installing the app" below: allow your browser to install apps, then choose to install anyway.'
+          },
+          {
+            q: 'How do I update the app?',
+            a: 'Download the latest version from this site and install it over the one you have. Your account and orders are kept, because they are stored with Steeze, not on your phone.'
           },
           {
             q: 'Is there an iPhone app?',

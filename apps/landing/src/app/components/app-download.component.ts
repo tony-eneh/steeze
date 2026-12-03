@@ -3,12 +3,13 @@ import { SettingsService } from '../core/settings.service';
 import { DownloadButtonComponent } from './download-button.component';
 import { IconComponent } from './icon.component';
 import { PhoneMockupComponent } from './phone-mockup.component';
+import { ReleaseMetaComponent } from './release-meta.component';
 
 /** "Get the app" band with the APK download. Used near the bottom of most pages. */
 @Component({
   selector: 'app-app-download',
   standalone: true,
-  imports: [DownloadButtonComponent, IconComponent, PhoneMockupComponent],
+  imports: [DownloadButtonComponent, IconComponent, PhoneMockupComponent, ReleaseMetaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section id="download" class="section relative overflow-hidden bg-indigo-900 text-white" aria-labelledby="download-title">
@@ -34,9 +35,7 @@ import { PhoneMockupComponent } from './phone-mockup.component';
 
           <div class="mt-10 flex flex-wrap items-center gap-4">
             <app-download-button tone="marigold" />
-            <p class="max-w-xs text-sm text-indigo-300">
-              Free. Android 7.0 or later. If Android asks, allow installs from your browser to finish.
-            </p>
+            <app-release-meta class="max-w-xs" [onDark]="true" />
           </div>
         </div>
 
