@@ -25,6 +25,7 @@
     "@capacitor/app": "^8.1.0",
     "@capacitor/core": "^8.5.0",
     "@capacitor/push-notifications": "^8.1.2",
+    "@capgo/capacitor-social-login": "~8.7.13",
     "@ionic/angular": "^8.0.0",
     "@material/typography": "^14.0.0",
     "ionicons": "^7.0.0",

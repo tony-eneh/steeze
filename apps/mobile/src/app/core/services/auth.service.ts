@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { tap } from 'rxjs/operators';
 import {
   AuthSession,
+  GoogleAuthPayload,
+  GoogleAuthSession,
   LoginPayload,
   RegisterPayload
 } from '../models/auth.models';
@@ -40,6 +42,20 @@ export class AuthService {
         payload
       )
       .pipe(tap((response) => this.setSession(response.data)));
+  }
+
+  /** Signs in, or signs up when the Google account is new to Steeze. */
+  loginWithGoogle(payload: GoogleAuthPayload) {
+    return this.http
+      .post<ApiResponse<GoogleAuthSession>>(
+        `${this.apiConfig.baseUrl}/auth/google`,
+        payload
+      )
+      .pipe(
+        tap(({ data: { isNewUser: _isNewUser, ...session } }) =>
+          this.setSession(session)
+        )
+      );
   }
 
   register(payload: RegisterPayload) {

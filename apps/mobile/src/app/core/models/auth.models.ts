@@ -22,6 +22,20 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface GoogleAuthPayload {
+  idToken: string;
+  // Only used when the Google account is new to Steeze.
+  role?: Exclude<UserRole, 'ADMIN'>;
+  businessName?: string;
+  shopAddress?: string;
+  shopCity?: string;
+  shopState?: string;
+}
+
+export interface GoogleAuthSession extends AuthSession {
+  isNewUser: boolean;
+}
+
 export interface RegisterPayload {
   email: string;
   password: string;

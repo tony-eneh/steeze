@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+.google-button {
+  width: 100%;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 1px solid #747775;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font: 500 0.95rem/1 'Roboto', var(--ion-font-family, sans-serif);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #f6f8fc;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.google-mark {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
