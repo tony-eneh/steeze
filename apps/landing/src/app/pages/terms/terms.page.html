@@ -6,7 +6,7 @@
       These terms govern your use of the Steeze marketplace, whether you order
       as a customer or sell as a designer.
     </p>
-    <p class="mt-4 text-sm text-ink-500">Last updated: 12 August 2026</p>
+    <p class="mt-4 text-sm text-ink-500">Last updated: 3 December 2026</p>
   </div>
 </section>
 
@@ -14,8 +14,10 @@
   <div class="container-site prose-legal">
     <h2>1. Who we are and what Steeze does</h2>
     <p>
-      Steeze operates a marketplace connecting customers with independent
-      fashion designers. Designers are not employees or agents of Steeze. The
+      Steeze is a marketplace, made up of the Steeze app and this website,
+      that connects customers with independent fashion designers. It is
+      operated by {{ operator }} ("Steeze", "we", "us"). Designers are not
+      employees or agents of Steeze. The
       contract for each garment is between the customer and the designer.
       Steeze provides the platform, collects and holds payment, arranges
       courier delivery, and administers returns and disputes under these terms.
@@ -42,8 +44,8 @@
     <h2>4. Orders and payment</h2>
     <p>
       Placing an order creates an offer to the designer, who may accept or
-      reject it. Payment is taken at checkout through our payment provider and
-      held by Steeze in escrow. Funds are not released to the designer at the
+      reject it. Payment is taken at checkout through our payment provider,
+      Paystack, and held by Steeze in escrow. Funds are not released to the designer at the
       point of payment. If a designer rejects an order, the customer is refunded
       in full. The customer may cancel an order until the designer accepts it,
       and a paid order cancelled this way is also refunded in full.
@@ -74,7 +76,8 @@
       Because garments are made to order against the customer's measurements,
       change-of-mind returns are not guaranteed. Where a return is accepted on
       the basis that the work was not up to standard, the flat return courier
-      fee is deducted from the designer's held funds.
+      fee is deducted from the designer's held funds. Once the garment is back
+      with the designer, the customer is refunded.
     </p>
 
     <h2>8. Fees</h2>
@@ -85,7 +88,15 @@
       changes apply to orders placed after the change takes effect.
     </p>
 
-    <h2>9. Ratings</h2>
+    <h2>9. Designer payouts</h2>
+    <p>
+      Released funds, less commission and any return courier fees, become the
+      designer's available balance. Designers withdraw it to the bank account
+      they set up in the app, which is checked with Paystack, and Steeze
+      reviews each withdrawal before it is paid.
+    </p>
+
+    <h2>10. Ratings</h2>
     <p>
       Ratings unlock for both parties once an order is confirmed, so they can
       only be left by people who completed a transaction together. Ratings must
@@ -93,7 +104,7 @@
       that breach this.
     </p>
 
-    <h2>10. Acceptable use</h2>
+    <h2>11. Acceptable use</h2>
     <p>
       You must not use Steeze to list counterfeit goods or work that is not
       yours, to take payment or arrange delivery outside the platform for orders
@@ -101,7 +112,7 @@
       operation or security of the service.
     </p>
 
-    <h2>11. Liability</h2>
+    <h2>12. Liability</h2>
     <p>
       Steeze is not liable for the workmanship of garments, which is the
       designer's responsibility, nor for delays caused by couriers or payment
@@ -110,24 +121,27 @@
       the value of that order.
     </p>
 
-    <h2>12. Suspension and termination</h2>
+    <h2>13. Suspension, termination and deleting your account</h2>
     <p>
-      You may close your account at any time, subject to completing orders
-      already in progress. Steeze may suspend or terminate accounts that breach
+      You may delete your account at any time, in the app or by email, once no
+      order of yours is in progress and, for designers, once any remaining
+      balance has been withdrawn. The
+      <a routerLink="/delete-account">account deletion page</a> explains how
+      and what is kept. Steeze may suspend or terminate accounts that breach
       these terms, with funds relating to completed orders settled as normal.
     </p>
 
-    <h2>13. Changes to these terms</h2>
+    <h2>14. Changes to these terms</h2>
     <p>
       We may update these terms. Material changes will be notified in the app or
       by email. Continuing to use Steeze after a change takes effect means you
       accept the updated terms.
     </p>
 
-    <h2>14. Contact</h2>
+    <h2>15. Contact</h2>
     <p>
       Questions about these terms:
-      <a href="mailto:support@joypinness.com">support&#64;joypinness.com</a>.
+      <a [href]="'mailto:' + supportEmail">{{ supportEmail }}</a>.
     </p>
 
     <p class="mt-10 text-sm text-ink-500">
