@@ -1,30 +1,106 @@
 <div class="page-header">
   <div>
     <h2>Ratings</h2>
-    <p class="muted">Look up ratings received by a user.</p>
+    <p class="muted">Find a customer or designer to see the ratings they have received.</p>
   </div>
 </div>
 
-<mat-card class="panel">
-  <div class="search">
-    <mat-form-field appearance="outline">
-      <mat-label>User ID</mat-label>
-      <input matInput [formControl]="userIdControl" placeholder="Paste user id" />
-    </mat-form-field>
-    <button mat-raised-button color="primary" (click)="fetchRatings()">Search</button>
-  </div>
+<div class="filters">
+  <mat-form-field appearance="outline" class="search-field">
+    <mat-label>Search people by name or email</mat-label>
+    <mat-icon matPrefix>person_search</mat-icon>
+    <input matInput [formControl]="searchControl" [matAutocomplete]="people" autocomplete="off" />
+    @if (searchControl.value) {
+      <button matSuffix mat-icon-button type="button" aria-label="Clear" (click)="clear()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+    <mat-hint>Type at least two letters, then pick someone.</mat-hint>
+    <mat-autocomplete #people="matAutocomplete" [displayWith]="displayPerson" (optionSelected)="choose($event)">
+      @if (suggestions$ | async; as suggestions) {
+        @for (person of suggestions; track person.id) {
+          <mat-option [value]="person">
+            <span class="option-name">{{ person.firstName }} {{ person.lastName }}</span>
+            <span class="muted small">
+              {{ person.designerProfile?.businessName ?? person.email }} · {{ person.role === 'DESIGNER' ? 'Designer' : person.role === 'ADMIN' ? 'Admin' : 'Customer' }}
+            </span>
+          </mat-option>
+        } @empty {
+          <mat-option disabled>No one matches</mat-option>
+        }
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+</div>
 
-  <div class="loading" *ngIf="isLoading">
-    <mat-spinner diameter="24"></mat-spinner>
-  </div>
-
-  <div class="ratings" *ngIf="!isLoading">
-    <div class="rating" *ngFor="let rating of ratings">
-      <div class="score">{{ rating.score }} ★</div>
-      <div>
-        <p class="comment">{{ rating.comment || 'No comment' }}</p>
-        <p class="meta">Rater: {{ rating.raterId }} · {{ rating.createdAt | date }}</p>
-      </div>
+@if (selected) {
+  <section class="panel summary">
+    <div>
+      <h3>
+        <a [routerLink]="[selected.role === 'DESIGNER' ? '/designers' : '/users', selected.id]">
+          {{ selected.designerProfile?.businessName ?? selected.firstName + ' ' + selected.lastName }}
+        </a>
+      </h3>
+      <span class="muted small">{{ selected.email }}</span>
     </div>
+    <div class="score-summary">
+      <span class="average">{{ average !== null ? (average | number: '1.1-1') : 'No ratings' }}</span>
+      @if (average !== null) {
+        <span class="muted small">
+          average of {{ meta.total }} rating{{ meta.total === 1 ? '' : 's' }}{{ averageIsPartial ? ' (this page only)' : '' }}
+        </span>
+      }
+    </div>
+  </section>
+}
+
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">Try again</button>
   </div>
-</mat-card>
+}
+
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+} @else if (selected && !error) {
+  <div class="ratings">
+    @for (rating of ratings; track rating.id) {
+      <article class="rating panel">
+        <div class="stars" [attr.aria-label]="rating.score + ' out of 5'">
+          @for (star of stars; track star) {
+            <mat-icon [class.off]="star > rating.score" aria-hidden="true">star</mat-icon>
+          }
+        </div>
+        <div>
+          <p class="comment">{{ rating.comment || 'No comment' }}</p>
+          <p class="meta muted small">
+            @if (rating.rater) {
+              From <a [routerLink]="['/users', rating.rater.id]">{{ rating.rater.firstName }} {{ rating.rater.lastName }}</a>
+            }
+            @if (rating.order) {
+              on <a [routerLink]="['/orders', rating.order.id]">{{ rating.order.orderNumber }}</a>
+            }
+            · {{ rating.createdAt | date: 'd MMM y' }}
+          </p>
+        </div>
+      </article>
+    } @empty {
+      <p class="empty-state">No ratings received yet.</p>
+    }
+  </div>
+
+  @if (meta.total > meta.limit) {
+    <mat-paginator
+      [length]="meta.total"
+      [pageIndex]="meta.page - 1"
+      [pageSize]="meta.limit"
+      [pageSizeOptions]="pageSizes"
+      (page)="onPage($event)"
+      showFirstLastButtons
+      aria-label="Rating pages"
+    ></mat-paginator>
+  }
+} @else if (!selected) {
+  <p class="empty-state">Pick someone above to see their ratings.</p>
+}
