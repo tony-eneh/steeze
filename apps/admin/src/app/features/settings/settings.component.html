@@ -39,12 +39,11 @@
           <mat-error>{{ errorFor(field) }}</mat-error>
         </mat-form-field>
         @if (settings.get(field.key); as setting) {
-          <p class="muted small changed">Last changed {{ setting.updatedAt | date: 'd MMM y, HH:mm' }}</p>
-        } @else {
-          <p class="failure changed">
-            Not in the database, so the API uses its built-in default and cannot save a change here. Run the API seed
-            (prisma/seed.ts) to create the row.
-          </p>
+          @if (setting.isDefault || !setting.updatedAt) {
+            <p class="muted small changed">Default: never saved on this database.</p>
+          } @else {
+            <p class="muted small changed">Last changed {{ setting.updatedAt | date: 'd MMM y, HH:mm' }}</p>
+          }
         }
       </div>
     }
