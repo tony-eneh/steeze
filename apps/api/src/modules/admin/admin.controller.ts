@@ -114,6 +114,15 @@ export class AdminController {
     return this.adminService.listDesigners(query);
   }
 
+  @Get('designers/:id')
+  @ApiOperation({
+    summary:
+      'One designer with every design, including drafts (admin only). Payout account masked.',
+  })
+  async getDesigner(@Param('id') id: string) {
+    return this.adminService.getDesigner(id);
+  }
+
   @Patch('designers/:id/verify')
   @ApiOperation({ summary: 'Update designer verification status (admin only)' })
   @ApiResponse({ status: 200, description: 'Designer verification updated' })

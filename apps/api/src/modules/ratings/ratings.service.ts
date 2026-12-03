@@ -171,11 +171,12 @@ export class RatingsService {
       this.prisma.rating.count({ where: { rateeId: userId } }),
     ]);
 
-    // Calculate average rating
-    const averageRating =
-      ratings.length > 0
-        ? ratings.reduce((sum, r) => sum + r.score, 0) / ratings.length
-        : 0;
+    // Across every rating the user has received, not just this page
+    const overall = await this.prisma.rating.aggregate({
+      where: { rateeId: userId },
+      _avg: { score: true },
+    });
+    const averageRating = overall._avg.score ?? 0;
 
     return {
       data: ratings,
