@@ -392,3 +392,8 @@ dl.facts {
   max-width: 760px;
   margin: 0 0 1rem;
 }
+
+.failure {
+  color: var(--stz-danger);
+  font-size: 0.85rem;
+}

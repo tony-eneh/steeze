@@ -60,6 +60,14 @@ export const routes: Routes = [
 					),
 			},
 			{
+				path: 'payouts',
+				title: 'Payouts | Steeze Admin',
+				loadComponent: () =>
+					import('./features/payouts/payouts.component').then(
+						(m) => m.PayoutsComponent,
+					),
+			},
+			{
 				path: 'designers',
 				title: 'Designers | Steeze Admin',
 				loadComponent: () =>
