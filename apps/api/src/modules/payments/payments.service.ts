@@ -2,14 +2,24 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import {
+  OrderStatus,
+  PaymentStatus,
+  TransactionType,
+  UserRole,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { PaystackService } from './paystack.service';
+import { PaystackService, describe, toKobo } from './paystack.service';
 import { InitializePaymentDto } from './dto/initialize-payment.dto';
 import { PaystackWebhookDto } from './dto/paystack-webhook.dto';
-import { OrderStatus, PaymentStatus, TransactionType } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
+import { RefundsService } from './refunds.service';
+import { PayoutsService } from './payouts.service';
+import type { AuthenticatedUser } from '../../common/types/authenticated-user';
 
 @Injectable()
 export class PaymentsService {
@@ -19,6 +29,8 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly paystackService: PaystackService,
     private readonly notificationsService: NotificationsService,
+    private readonly refunds: RefundsService,
+    private readonly payouts: PayoutsService,
   ) {}
 
   async initializePayment(
@@ -27,7 +39,12 @@ export class PaymentsService {
   ) {
     const { orderId } = initializePaymentDto;
 
-    // Get order with customer details
+    if (!this.paystackService.isConfigured) {
+      throw new ServiceUnavailableException(
+        'Payments are not available yet. Please try again later.',
+      );
+    }
+
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
@@ -40,51 +57,35 @@ export class PaymentsService {
       throw new NotFoundException('Order not found');
     }
 
-    // Verify the user owns this order
     if (order.customerId !== userId) {
-      throw new BadRequestException(
+      throw new ForbiddenException(
         'You do not have permission to pay for this order',
       );
     }
 
-    // Check if order is in correct status
     if (order.status !== OrderStatus.PENDING_PAYMENT) {
       throw new BadRequestException(
         `Order cannot be paid. Current status: ${order.status}`,
       );
     }
 
-    // Check if payment already exists
     if (order.payment) {
-      // If payment is pending, allow re-initialization
-      if (order.payment.status === PaymentStatus.PENDING) {
-        const reference = order.payment.externalRef;
-        if (reference) {
-          // Try to get existing payment URL from Paystack
-          try {
-            const verification =
-              await this.paystackService.verifyTransaction(reference);
-            if (verification.data.status === 'success') {
-              // Payment was actually successful, update our records
-              await this.handleSuccessfulPayment(order.id, reference);
-              throw new BadRequestException(
-                'This order has already been paid for',
-              );
-            }
-          } catch {
-            // If verification fails, payment likely expired, create new one
-            this.logger.log('Previous payment expired, creating new payment');
-          }
-        }
-      } else {
+      if (order.payment.status !== PaymentStatus.PENDING) {
         throw new BadRequestException('Payment already exists for this order');
+      }
+
+      // The customer may have paid and closed the browser before returning.
+      // Check before starting a second charge.
+      if (order.payment.externalRef) {
+        const alreadyPaid = await this.settleIfPaid(order.payment.externalRef);
+        if (alreadyPaid) {
+          throw new BadRequestException('This order has already been paid for');
+        }
       }
     }
 
-    // Generate payment reference
     const reference = this.paystackService.generateReference(order.id);
 
-    // Initialize Paystack transaction
     const paystackResponse = await this.paystackService.initializeTransaction(
       order.customer.email,
       Number(order.totalPrice),
@@ -96,7 +97,6 @@ export class PaymentsService {
       },
     );
 
-    // Create or update payment record
     const payment = await this.prisma.payment.upsert({
       where: { orderId: order.id },
       create: {
@@ -108,58 +108,69 @@ export class PaymentsService {
       },
       update: {
         externalRef: reference,
+        amount: order.totalPrice,
         status: PaymentStatus.PENDING,
       },
     });
 
     return {
       paymentId: payment.id,
+      orderId: order.id,
       reference,
       authorizationUrl: paystackResponse.data.authorization_url,
       accessCode: paystackResponse.data.access_code,
     };
   }
 
-  async handleWebhook(signature: string, payload: string) {
-    // Verify webhook signature
-    const isValid = this.paystackService.verifyWebhookSignature(
-      payload,
-      signature,
-    );
-    if (!isValid) {
+  async handleWebhook(signature: string | undefined, payload: string) {
+    if (!this.paystackService.verifyWebhookSignature(payload, signature)) {
       this.logger.warn('Invalid webhook signature');
       throw new BadRequestException('Invalid signature');
     }
 
-    const webhookData: PaystackWebhookDto = JSON.parse(payload);
-    this.logger.log(`Received webhook event: ${webhookData.event}`);
+    const webhook: PaystackWebhookDto = JSON.parse(payload);
+    const { event, data } = webhook;
+    this.logger.log(`Received webhook event: ${event}`);
 
-    // Handle different webhook events
-    switch (webhookData.event) {
+    switch (event) {
       case 'charge.success':
-        await this.handleSuccessfulPayment(
-          webhookData.data.metadata.orderId,
-          webhookData.data.reference,
-        );
+        if (data.reference && typeof data.amount === 'number') {
+          await this.handleSuccessfulPayment(data.reference, data.amount);
+        }
         break;
-      case 'charge.failed':
-        this.logger.warn(
-          `Payment failed for reference: ${webhookData.data.reference}`,
-        );
+      case 'refund.failed':
+        if (data.transaction_reference) {
+          await this.refunds.markRefundFailed(
+            data.transaction_reference,
+            data.reason ?? data.status ?? 'refund failed',
+          );
+        }
+        break;
+      case 'transfer.success':
+        if (data.reference) {
+          await this.payouts.settlePaid(data.reference);
+        }
+        break;
+      case 'transfer.failed':
+      case 'transfer.reversed':
+        if (data.reference) {
+          await this.payouts.settleFailed(
+            data.reference,
+            data.reason ?? event.replace('transfer.', 'transfer '),
+          );
+        }
         break;
       default:
-        this.logger.log(`Unhandled webhook event: ${webhookData.event}`);
+        // charge.failed needs no action: the order stays PENDING_PAYMENT and
+        // the customer can pay again. refund.processed and refund.pending
+        // confirm what refundOrder already recorded.
+        this.logger.log(`No action for webhook event: ${event}`);
     }
 
     return { received: true };
   }
 
-  async verifyPayment(reference: string) {
-    // Verify with Paystack
-    const verification =
-      await this.paystackService.verifyTransaction(reference);
-
-    // Get payment record
+  async verifyPayment(user: AuthenticatedUser, reference: string) {
     const payment = await this.prisma.payment.findFirst({
       where: { externalRef: reference },
       include: { order: true },
@@ -169,101 +180,159 @@ export class PaymentsService {
       throw new NotFoundException('Payment not found');
     }
 
-    // If payment is successful and not already processed
+    if (user.role !== UserRole.ADMIN && payment.order.customerId !== user.id) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    const verification =
+      await this.paystackService.verifyTransaction(reference);
+
     if (
       verification.data.status === 'success' &&
       payment.status === PaymentStatus.PENDING
     ) {
-      await this.handleSuccessfulPayment(payment.orderId, reference);
+      await this.handleSuccessfulPayment(reference, verification.data.amount);
     }
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: payment.orderId },
+      select: { id: true, status: true, orderNumber: true },
+    });
 
     return {
       reference,
+      orderId: payment.orderId,
+      orderNumber: order?.orderNumber,
+      orderStatus: order?.status,
       status: verification.data.status,
-      amount: verification.data.amount / 100, // Convert from kobo
+      amount: verification.data.amount / 100,
       paidAt: verification.data.paid_at,
     };
   }
 
-  private async handleSuccessfulPayment(orderId: string, reference: string) {
-    const result = await this.prisma.$transaction(async (tx) => {
-      // Get order
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
-        include: { payment: true },
+  /** True when Paystack says the transaction succeeded (and it is now recorded). */
+  private async settleIfPaid(reference: string): Promise<boolean> {
+    try {
+      const verification =
+        await this.paystackService.verifyTransaction(reference);
+      if (verification.data.status !== 'success') {
+        return false;
+      }
+      await this.handleSuccessfulPayment(reference, verification.data.amount);
+      return true;
+    } catch (error) {
+      // An abandoned or expired checkout: start a new one.
+      this.logger.log(
+        `Previous checkout ${reference} not usable (${describe(error)}); starting a new one`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Record a successful charge. Safe to call more than once for the same
+   * reference: Paystack retries webhooks, and the customer's verify call can
+   * race the webhook. Only the first call moves the payment out of PENDING.
+   */
+  private async handleSuccessfulPayment(
+    reference: string,
+    paidAmountKobo: number,
+  ) {
+    const payment = await this.prisma.payment.findFirst({
+      where: { externalRef: reference },
+      include: { order: true },
+    });
+
+    if (!payment) {
+      this.logger.warn(`Charge ${reference} matches no payment`);
+      return null;
+    }
+
+    if (paidAmountKobo !== toKobo(Number(payment.amount))) {
+      this.logger.error(
+        `Charge ${reference} paid ${paidAmountKobo} kobo but order ${payment.order.orderNumber} costs ${toKobo(Number(payment.amount))}; not marking it paid`,
+      );
+      return null;
+    }
+
+    const now = new Date();
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.payment.updateMany({
+        where: { id: payment.id, status: PaymentStatus.PENDING },
+        data: { status: PaymentStatus.HELD_IN_ESCROW, paidAt: now },
       });
 
-      if (!order) {
-        throw new NotFoundException('Order not found');
+      if (moved.count === 0) {
+        return 'already-recorded' as const;
       }
 
-      // Update payment status
-      const payment = await tx.payment.update({
-        where: { orderId },
-        data: {
-          status: PaymentStatus.HELD_IN_ESCROW,
-          paidAt: new Date(),
-        },
-      });
-
-      // Create ESCROW_HOLD transaction
       await tx.walletTransaction.create({
         data: {
-          userId: order.customerId,
+          userId: payment.order.customerId,
           paymentId: payment.id,
           type: TransactionType.ESCROW_HOLD,
-          amount: order.totalPrice,
-          currency: order.currency,
-          description: `Payment held in escrow for order ${order.orderNumber}`,
+          amount: payment.amount,
+          currency: payment.currency,
+          description: `Payment held in escrow for order ${payment.order.orderNumber}`,
         },
       });
 
-      // Update order status to PAID
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: OrderStatus.PAID,
-          paidAt: new Date(),
-        },
+      const orderMoved = await tx.order.updateMany({
+        where: { id: payment.orderId, status: OrderStatus.PENDING_PAYMENT },
+        data: { status: OrderStatus.PAID, paidAt: now },
       });
 
-      // Create status history
+      if (orderMoved.count === 0) {
+        // Paid after the customer cancelled. The money is held; refund it.
+        return 'order-not-awaiting-payment' as const;
+      }
+
       await tx.orderStatusHistory.create({
         data: {
-          orderId,
-          fromStatus: order.status,
+          orderId: payment.orderId,
+          fromStatus: OrderStatus.PENDING_PAYMENT,
           toStatus: OrderStatus.PAID,
           note: `Payment successful. Reference: ${reference}`,
           changedBy: 'SYSTEM',
         },
       });
 
-      this.logger.log(`Payment successful for order ${order.orderNumber}`);
-
-      return { payment, orderId };
+      return 'paid' as const;
     });
 
-    // Send notification after successful payment (outside transaction)
+    if (outcome === 'order-not-awaiting-payment') {
+      this.logger.warn(
+        `Order ${payment.order.orderNumber} was paid while ${payment.order.status}; refunding`,
+      );
+      await this.refunds.refundOrder(
+        payment.orderId,
+        'Paid after the order was cancelled',
+      );
+      return null;
+    }
+
+    if (outcome !== 'paid') {
+      return null;
+    }
+
+    this.logger.log(
+      `Payment successful for order ${payment.order.orderNumber}`,
+    );
+
     try {
       const order = await this.prisma.order.findUnique({
-        where: { id: result.orderId },
-        include: {
-          customer: true,
-          designer: { include: { user: true } },
-        },
+        where: { id: payment.orderId },
+        include: { designer: true },
       });
 
       if (order) {
-        // Notify customer
         await this.notificationsService.notifyPaymentUpdate(
-          order.customer.id,
+          order.customerId,
           order.id,
           order.orderNumber,
           'success',
           Number(order.totalPrice),
         );
-
-        // Notify designer
         await this.notificationsService.notifyPaymentUpdate(
           order.designer.userId,
           order.id,
@@ -273,111 +342,11 @@ export class PaymentsService {
         );
       }
     } catch (error) {
-      this.logger.error('Failed to send payment notification:', error);
+      this.logger.error(
+        `Failed to send payment notification: ${describe(error)}`,
+      );
     }
 
-    return result.payment;
-  }
-
-  async releaseFunds(orderId: string) {
-    const result = await this.prisma.$transaction(async (tx) => {
-      // Get order with payment
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
-        include: {
-          payment: true,
-          designer: {
-            include: {
-              user: true,
-            },
-          },
-        },
-      });
-
-      if (!order) {
-        throw new NotFoundException('Order not found');
-      }
-
-      if (!order.payment) {
-        throw new BadRequestException('No payment found for this order');
-      }
-
-      if (order.payment.status !== PaymentStatus.HELD_IN_ESCROW) {
-        throw new BadRequestException(
-          `Funds cannot be released. Payment status: ${order.payment.status}`,
-        );
-      }
-
-      // Calculate designer earnings (total - commission)
-      const designerEarnings =
-        Number(order.totalPrice) - Number(order.platformCommission);
-
-      // Update payment status
-      await tx.payment.update({
-        where: { id: order.payment.id },
-        data: {
-          status: PaymentStatus.RELEASED,
-          releasedAt: new Date(),
-        },
-      });
-
-      // Create ESCROW_RELEASE transaction for designer
-      await tx.walletTransaction.create({
-        data: {
-          userId: order.designer.userId,
-          paymentId: order.payment.id,
-          type: TransactionType.ESCROW_RELEASE,
-          amount: designerEarnings,
-          currency: order.currency,
-          description: `Earnings released for order ${order.orderNumber}`,
-        },
-      });
-
-      // Create COMMISSION_DEDUCTION transaction (for record keeping)
-      await tx.walletTransaction.create({
-        data: {
-          userId: order.designer.userId,
-          paymentId: order.payment.id,
-          type: TransactionType.COMMISSION_DEDUCTION,
-          amount: order.platformCommission,
-          currency: order.currency,
-          description: `Platform commission for order ${order.orderNumber}`,
-        },
-      });
-
-      this.logger.log(
-        `Funds released for order ${order.orderNumber}. Designer earnings: ${designerEarnings}`,
-      );
-
-      return {
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        totalAmount: order.totalPrice,
-        designerEarnings,
-        platformCommission: order.platformCommission,
-        designerUserId: order.designer.userId,
-        customerId: order.customerId,
-      };
-    });
-
-    // Send notification after fund release (outside transaction)
-    try {
-      await this.notificationsService.notifyPaymentUpdate(
-        result.designerUserId,
-        result.orderId,
-        result.orderNumber,
-        'released',
-        Number(result.designerEarnings),
-      );
-    } catch (error) {
-      this.logger.error('Failed to send fund release notification:', error);
-    }
-
-    return {
-      orderId: result.orderId,
-      totalAmount: result.totalAmount,
-      designerEarnings: result.designerEarnings,
-      platformCommission: result.platformCommission,
-    };
+    return payment;
   }
 }
