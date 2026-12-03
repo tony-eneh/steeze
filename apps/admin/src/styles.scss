@@ -74,6 +74,17 @@ mat-card {
   border-radius: 14px;
 }
 
+/* Dialog titles in the display face, snackbars in the UI face. */
+.mat-mdc-dialog-container {
+  --mdc-dialog-subhead-font: 'Fraunces', Georgia, serif;
+  --mdc-dialog-subhead-weight: 600;
+  --mdc-dialog-subhead-color: var(--stz-indigo-900);
+}
+
+.mat-mdc-snack-bar-container {
+  --mdc-snackbar-supporting-text-font: 'Inter', system-ui, sans-serif;
+}
+
 /* ─── Page scaffolding shared by every feature page ─────────────────────── */
 
 .page-header {
@@ -402,10 +413,6 @@ dl.facts {
   display: grid;
   gap: 1.25rem;
   max-width: 720px;
-
-  .setting .mat-mdc-form-field-subscript-wrapper {
-    position: static;
-  }
 
   .changed {
     margin: 0.35rem 0 0;
