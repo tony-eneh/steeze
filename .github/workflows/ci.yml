@@ -49,6 +49,26 @@ jobs:
       - run: pnpm --filter api exec prisma generate
       - run: pnpm --filter api test
 
+  client-tests:
+    name: Unit tests ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [admin, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # GitHub's Ubuntu runners ship Chrome; Karma drives it headless.
+      - run: pnpm --filter ${{ matrix.app }} exec ng test --watch=false --browsers=ChromeHeadless
+
   e2e:
     name: API e2e tests
     runs-on: ubuntu-latest
