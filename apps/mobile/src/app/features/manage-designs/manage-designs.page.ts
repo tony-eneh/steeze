@@ -153,7 +153,7 @@ export class ManageDesignsPage {
       .listMyDesigns({ page: this.page, limit: PAGE_SIZE })
       .subscribe({
         next: ({ data, meta }) => {
-          // Deleting only deactivates a design; it stays in this listing.
+          // The API now leaves deleted designs out; older deployments did not.
           const live = data.filter((design) => design.isActive);
           this.designs = append ? [...this.designs, ...live] : live;
           this.hasMore = meta.page < meta.totalPages;

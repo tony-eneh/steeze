@@ -21,6 +21,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
 import { DesignerService } from '../../core/services/designer.service';
+import { MediaService } from '../../core/services/media.service';
 import { ToastService } from '../../core/services/toast.service';
 import {
   DesignerProfilePayload,
@@ -81,6 +82,7 @@ export class DesignerShopPage implements OnInit {
 
   constructor(
     private readonly designerService: DesignerService,
+    private readonly media: MediaService,
     private readonly toast: ToastService
   ) {}
 
@@ -165,8 +167,8 @@ export class DesignerShopPage implements OnInit {
     }
 
     this.isUploading = true;
-    this.designerService
-      .uploadImage(file, 'designs')
+    this.media
+      .upload(file, 'banners')
       .pipe(
         switchMap(({ data }) =>
           this.designerService.updateProfile({ bannerUrl: data.url })

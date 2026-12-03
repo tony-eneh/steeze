@@ -12,8 +12,7 @@ import {
   FabricPayload,
   ManagedDesign,
   PublicDesigner,
-  SizePricingPayload,
-  UploadedAsset
+  SizePricingPayload
 } from '../models/designer.models';
 import {
   DesignAddOn,
@@ -78,8 +77,8 @@ export class DesignerService {
 
   /**
    * Orders placed with this designer (a flat list, newest first). GET /orders
-   * is scoped to the designer for designer accounts and, unlike
-   * /designers/me/orders, honours the order number search as well as status.
+   * is scoped to the designer for designer accounts, filters by status and
+   * order number, and includes each order's payment status.
    */
   listOrders(filters: OrderListFilters = {}) {
     return this.http.get<ListResponse<OrderSummary>>(`${this.base}/orders`, {
@@ -99,7 +98,7 @@ export class DesignerService {
 
   // ===== Designs =====
 
-  /** Includes drafts and deleted designs, unlike the public listings. */
+  /** Includes drafts, unlike the public listings. */
   listMyDesigns(options: { page?: number; limit?: number } = {}) {
     return this.http.get<ListResponse<ManagedDesign>>(`${this.base}/designs/mine`, {
       params: toParams(options)
@@ -128,18 +127,7 @@ export class DesignerService {
     return this.http.delete<ApiResponse<null>>(`${this.base}/designs/${id}`);
   }
 
-  // ===== Images =====
-
-  uploadImage(file: File, folder = 'designs') {
-    const body = new FormData();
-    body.append('file', file);
-    body.append('folder', folder);
-
-    return this.http.post<ApiResponse<UploadedAsset>>(
-      `${this.base}/media/upload`,
-      body
-    );
-  }
+  // ===== Images (upload the file with MediaService first) =====
 
   attachImage(designId: string, url: string, altText?: string) {
     return this.http.post<ApiResponse<DesignImage>>(

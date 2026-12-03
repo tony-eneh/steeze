@@ -173,22 +173,24 @@
       <ion-card>
         <ion-card-header>
           <ion-card-title>Add-ons</ion-card-title>
-          <ion-card-subtitle>Optional extras, e.g. embroidery or a matching cap.</ion-card-subtitle>
+          <ion-card-subtitle>
+            Optional extras, e.g. embroidery or a matching cap. Deleting one
+            that has been ordered turns it off instead.
+          </ion-card-subtitle>
         </ion-card-header>
         <ion-card-content>
           <ion-list lines="full">
             @for (addOn of design.addOns; track addOn.id) {
               <ion-item>
                 <ion-label class="ion-text-wrap">
-                  <h3>{{ addOn.name }}</h3>
+                  <h3>
+                    {{ addOn.name }}
+                    @if (!addOn.isAvailable) {
+                      <span class="off-tag">Off</span>
+                    }
+                  </h3>
                   <p>{{ addOn.price | money }}{{ addOn.description ? ' · ' + addOn.description : '' }}</p>
                 </ion-label>
-                <ion-toggle
-                  slot="end"
-                  [checked]="addOn.isAvailable"
-                  (ionChange)="toggleAddOn(addOn, $event.detail.checked)"
-                  aria-label="Available"
-                ></ion-toggle>
                 <ion-button slot="end" fill="clear" size="small" (click)="editAddOn(addOn)">Edit</ion-button>
                 <ion-button slot="end" fill="clear" size="small" color="danger" (click)="removeAddOn(addOn)">Delete</ion-button>
               </ion-item>
