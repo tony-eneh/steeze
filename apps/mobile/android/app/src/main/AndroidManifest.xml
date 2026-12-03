@@ -22,6 +22,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- steeze://payment?reference=... (back from Paystack, via the
+                 landing site's /payment/callback) and steeze://orders/<id>
+                 (order emails, via the landing site). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="steeze" android:host="payment" />
+                <data android:scheme="steeze" android:host="orders" />
+            </intent-filter>
+
         </activity>
 
         <provider
