@@ -1,4 +1,10 @@
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderStatus } from '@prisma/client';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
@@ -19,4 +25,16 @@ export class ListOrdersDto extends PaginationDto {
   @IsString()
   @MaxLength(50)
   search?: string;
+
+  @ApiPropertyOptional({
+    description: 'Admins only: orders for this designer profile',
+  })
+  @IsOptional()
+  @IsUUID()
+  designerId?: string;
+
+  @ApiPropertyOptional({ description: 'Admins only: orders by this customer' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
 }

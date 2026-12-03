@@ -265,6 +265,15 @@ export class OrdersService {
       where.orderNumber = { contains: search.trim(), mode: 'insensitive' };
     }
 
+    if (userRole === UserRole.ADMIN) {
+      if (query.designerId) {
+        where.designerId = query.designerId;
+      }
+      if (query.customerId) {
+        where.customerId = query.customerId;
+      }
+    }
+
     const [orders, total] = await Promise.all([
       this.prisma.order.findMany({
         where,

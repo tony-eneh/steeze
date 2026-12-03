@@ -20,6 +20,7 @@ import {
   TransactionType,
 } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SETTING_DEFAULTS } from '../settings/settings.service';
 import {
   REFUNDABLE_ORDER_STATUSES,
   RefundsService,
@@ -27,6 +28,15 @@ import {
 
 /** Never send these to a browser, not even an admin's. */
 const PRIVATE_USER_FIELDS = { passwordHash: true, googleId: true } as const;
+/** Admins see the bank and the last digits, not the full account. */
+const PRIVATE_PAYOUT_FIELDS = {
+  accountNumber: true,
+  paystackRecipientCode: true,
+} as const;
+
+function maskAccount(accountNumber: string | null): string | null {
+  return accountNumber ? `••••${accountNumber.slice(-4)}` : null;
+}
 
 @Injectable()
 export class AdminService {
@@ -174,7 +184,7 @@ export class AdminService {
       omit: PRIVATE_USER_FIELDS,
       include: {
         addresses: { where: { deletedAt: null } },
-        designerProfile: true,
+        designerProfile: { omit: PRIVATE_PAYOUT_FIELDS },
         ordersAsCustomer: {
           select: {
             id: true,
@@ -241,10 +251,7 @@ export class AdminService {
     const [designers, total] = await Promise.all([
       this.prisma.designerProfile.findMany({
         where,
-        omit: {
-          accountNumber: true,
-          paystackRecipientCode: true,
-        },
+        omit: PRIVATE_PAYOUT_FIELDS,
         include: {
           user: {
             select: {
@@ -277,6 +284,58 @@ export class AdminService {
   }
 
   /**
+   * One designer for the admin app: profile, account, payout bank (masked),
+   * order counts and every design, including drafts and deactivated ones.
+   */
+  async getDesigner(id: string) {
+    const designer = await this.prisma.designerProfile.findUnique({
+      where: { id },
+      omit: PRIVATE_PAYOUT_FIELDS,
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+            avatarUrl: true,
+            isActive: true,
+            isEmailVerified: true,
+            createdAt: true,
+          },
+        },
+        designs: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            images: {
+              orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+              take: 1,
+            },
+            _count: { select: { orders: true } },
+          },
+        },
+        _count: { select: { ordersAsDesigner: true, withdrawals: true } },
+      },
+    });
+
+    if (!designer) {
+      throw new NotFoundException('Designer not found');
+    }
+
+    const { accountNumber } =
+      (await this.prisma.designerProfile.findUnique({
+        where: { id },
+        select: { accountNumber: true },
+      })) ?? {};
+
+    return {
+      ...designer,
+      accountNumberMasked: maskAccount(accountNumber ?? null),
+    };
+  }
+
+  /**
    * Update designer verification status
    */
   async updateDesignerVerification(
@@ -299,15 +358,17 @@ export class AdminService {
       },
     });
 
-    if (
-      dto.isVerified !== undefined &&
-      dto.isVerified !== designer.isVerified
-    ) {
+    // Tell the designer when the decision changes, and whenever an admin
+    // explains why they are not verified (e.g. what to fix).
+    const changed =
+      dto.isVerified !== undefined && dto.isVerified !== designer.isVerified;
+    const explainedDecline = updated.isVerified === false && !!dto.notes;
+    if (changed || explainedDecline) {
       try {
         await this.notifications.notifySystem(
           designer.userId,
-          dto.isVerified ? 'Your shop is verified' : 'Verification update',
-          dto.isVerified
+          updated.isVerified ? 'Your shop is verified' : 'Verification update',
+          updated.isVerified
             ? 'Customers can now find and order your published designs.'
             : `Your shop is not verified yet.${dto.notes ? ` ${dto.notes}` : ''}`,
           { designerId: designer.id },
@@ -323,10 +384,30 @@ export class AdminService {
   /**
    * Get all platform settings
    */
+  /**
+   * Every setting, including known ones never saved (shown with their
+   * default value and `isDefault: true`).
+   */
   async getAllSettings() {
-    return this.prisma.platformSetting.findMany({
+    const rows = await this.prisma.platformSetting.findMany({
       orderBy: { key: 'asc' },
     });
+    const missing = Object.entries(SETTING_DEFAULTS)
+      .filter(([key]) => !rows.some((row) => row.key === key))
+      .map(([key, value]) => ({
+        id: null,
+        key,
+        value: String(value),
+        updatedBy: null,
+        updatedAt: null,
+        createdAt: null,
+        isDefault: true,
+      }));
+
+    return [
+      ...rows.map((row) => ({ ...row, isDefault: false })),
+      ...missing,
+    ].sort((a, b) => a.key.localeCompare(b.key));
   }
 
   /**
@@ -356,7 +437,8 @@ export class AdminService {
       where: { key },
     });
 
-    if (!setting) {
+    // Known settings may never have been saved on this database; create them.
+    if (!setting && !(key in SETTING_DEFAULTS)) {
       throw new NotFoundException(`Setting '${key}' not found`);
     }
 
@@ -381,12 +463,10 @@ export class AdminService {
       }
     }
 
-    return this.prisma.platformSetting.update({
+    return this.prisma.platformSetting.upsert({
       where: { key },
-      data: {
-        value: dto.value,
-        updatedBy: adminId,
-      },
+      update: { value: dto.value, updatedBy: adminId },
+      create: { key, value: dto.value, updatedBy: adminId },
     });
   }
 
