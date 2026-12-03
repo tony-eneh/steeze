@@ -29,6 +29,10 @@
   color: var(--stz-indigo-900);
 }
 
+.count {
+  margin: 0 0 0.5rem;
+}
+
 .ratings {
   display: grid;
   gap: 0.75rem;
@@ -37,7 +41,20 @@
 .rating {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.5rem 1.25rem;
+
+  &.low {
+    border-left: 4px solid var(--stz-clay-600);
+  }
+
+  .body {
+    flex: 1 1 320px;
+  }
+
+  .remove {
+    margin-left: auto;
+  }
 }
 
 .stars mat-icon {
@@ -54,6 +71,7 @@
 .comment {
   margin: 0;
   font-weight: 500;
+  white-space: pre-line;
 }
 
 .meta {

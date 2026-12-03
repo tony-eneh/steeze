@@ -65,6 +65,10 @@ export class ApiService {
     return this.patch<T>(path, body).pipe(map((response) => response.data));
   }
 
+  delete<T>(path: string, body?: unknown): Observable<ApiResponse<T>> {
+    return this.http.delete<ApiResponse<T>>(`${this.baseUrl}/${path}`, { body });
+  }
+
   private toParams(params?: QueryParams): HttpParams | undefined {
     if (!params) {
       return undefined;

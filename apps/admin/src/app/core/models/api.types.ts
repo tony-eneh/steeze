@@ -482,6 +482,14 @@ export interface PlatformSetting {
   isDefault?: boolean;
 }
 
+export interface RatingPerson {
+  id: string;
+  firstName: string;
+  lastName: string;
+  role?: UserRole | string;
+  avatarUrl?: string | null;
+}
+
 export interface Rating {
   id: string;
   orderId: string;
@@ -490,8 +498,10 @@ export interface Rating {
   score: number;
   comment: string | null;
   createdAt: string;
-  rater?: PersonRef;
-  order?: { id: string; orderNumber: string; createdAt: string };
+  rater?: RatingPerson;
+  /** Present in the moderation list (`GET /ratings`), not in one person's list. */
+  ratee?: RatingPerson;
+  order?: { id: string; orderNumber: string; createdAt?: string };
 }
 
 export interface RatingsMeta extends PaginationMeta {

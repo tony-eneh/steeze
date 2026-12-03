@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
 import {
   ActionResult,
+  ApiResponse,
   AutoConfirmResult,
   DashboardStats,
   DesignerDetail,
@@ -196,6 +197,21 @@ export class AdminApiService {
   }
 
   // ─── Ratings (flat list) ────────────────────────────
+
+  /** Every rating, newest first (admin moderation list, flat). */
+  listRatings(query: PageQuery & { maxScore?: number | null; search?: string } = {}): Observable<Paged<Rating>> {
+    return this.api.getPage<Rating>('ratings', {
+      maxScore: query.maxScore,
+      search: query.search?.trim(),
+      page: query.page ?? 1,
+      limit: query.limit ?? 20
+    });
+  }
+
+  /** Delete a rating; the API recalculates the designer's average and tells the author. */
+  removeRating(ratingId: string, reason?: string): Observable<ApiResponse<null>> {
+    return this.api.delete<null>(`ratings/${ratingId}`, withNote('reason', reason));
+  }
 
   getRatingsForUser(userId: string, query: PageQuery = {}): Observable<Paged<Rating, RatingsMeta>> {
     return this.api.getPage<Rating, RatingsMeta>(`ratings/users/${userId}`, {
