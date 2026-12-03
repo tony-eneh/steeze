@@ -30,11 +30,15 @@ import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { DesignerService } from '../../core/services/designer.service';
+import { MediaService } from '../../core/services/media.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ApiResponse } from '../../core/models/api.models';
 import {
+  AddOnPayload,
   DesignPayload,
-  EditableDesign
+  EditableDesign,
+  FabricPayload,
+  SizePricingPayload
 } from '../../core/models/designer.models';
 import {
   DESIGN_CATEGORIES,
@@ -118,6 +122,7 @@ export class DesignEditorPage implements OnInit {
     private readonly route: ActivatedRoute,
     private readonly nav: NavController,
     private readonly designerService: DesignerService,
+    private readonly media: MediaService,
     private readonly toast: ToastService,
     private readonly alerts: AlertController
   ) {}
@@ -224,8 +229,8 @@ export class DesignEditorPage implements OnInit {
     }
 
     this.isUploading = true;
-    this.designerService
-      .uploadImage(file, 'designs')
+    this.media
+      .upload(file, 'designs')
       .pipe(
         switchMap(({ data }) =>
           this.designerService.attachImage(this.designId, data.url, this.details.title.trim())
@@ -285,7 +290,7 @@ export class DesignEditorPage implements OnInit {
       return;
     }
 
-    const payload = {
+    const payload: SizePricingPayload = {
       sizeLabel: values['sizeLabel']!.trim(),
       priceAdjustment: parseAmount(values['priceAdjustment'], true) ?? 0
     };
@@ -335,11 +340,14 @@ export class DesignEditorPage implements OnInit {
       return;
     }
 
+    // Only the fields the API's fabric DTO declares; anything else is a 400.
+    // Editing sends empty strings so a colour can be cleared.
     const hex = values['colorHex']?.trim();
-    const payload = {
+    const cleared = fabric ? '' : undefined;
+    const payload: FabricPayload = {
       name: values['name']!.trim(),
-      color: values['color']?.trim() || undefined,
-      colorHex: hex ? (hex.startsWith('#') ? hex : `#${hex}`).toUpperCase() : undefined,
+      color: values['color']?.trim() || cleared,
+      colorHex: hex ? (hex.startsWith('#') ? hex : `#${hex}`).toUpperCase() : cleared,
       priceAdjustment: parseAmount(values['priceAdjustment'], true) ?? 0
     };
     this.mutate(
@@ -384,9 +392,9 @@ export class DesignEditorPage implements OnInit {
       return;
     }
 
-    const payload = {
+    const payload: AddOnPayload = {
       name: values['name']!.trim(),
-      description: values['description']?.trim() || undefined,
+      description: values['description']?.trim() || (addOn ? '' : undefined),
       price: parseAmount(values['price'], false) ?? 0
     };
     this.mutate(
@@ -394,16 +402,6 @@ export class DesignEditorPage implements OnInit {
         ? this.designerService.updateAddOn(this.designId, addOn.id, payload)
         : this.designerService.addAddOn(this.designId, payload),
       addOn ? 'Add-on updated.' : 'Add-on added.'
-    );
-  }
-
-  toggleAddOn(addOn: DesignAddOn, isAvailable: boolean): void {
-    if (addOn.isAvailable === isAvailable) {
-      return;
-    }
-    this.mutate(
-      this.designerService.updateAddOn(this.designId, addOn.id, { isAvailable }),
-      isAvailable ? `${addOn.name} is available again.` : `${addOn.name} turned off.`
     );
   }
 
