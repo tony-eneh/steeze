@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { waitUntil } from '@vercel/functions';
 import type { Transporter } from 'nodemailer';
 
 export interface MailMessage {
@@ -76,9 +77,18 @@ export class MailService implements OnModuleInit {
    * Sends without making the caller wait. Use this on request paths: a user
    * registering should not block on an SMTP handshake, and a delivery failure
    * is not a reason to fail their request.
+   *
+   * On Vercel the function can be frozen as soon as the response is sent,
+   * cutting off a send still in flight. waitUntil keeps it alive until the
+   * send settles; elsewhere it does nothing and the promise runs as usual.
    */
   queue(message: MailMessage): void {
-    void this.send(message);
+    const sending = this.send(message);
+    try {
+      waitUntil(sending);
+    } catch {
+      // Not running on Vercel
+    }
   }
 
   async send(message: MailMessage): Promise<boolean> {

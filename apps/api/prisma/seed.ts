@@ -6,8 +6,12 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Starting seed...');
 
-  // 1. Create admin user
-  const adminPasswordHash = await bcrypt.hash('Admin123!', 12);
+  // 1. Create admin user. This seed is for local databases; production
+  // creates its admin with prisma/seed-admin.js and ADMIN_PASSWORD.
+  const adminPasswordHash = await bcrypt.hash(
+    process.env.SEED_ADMIN_PASSWORD ?? 'Admin123!',
+    12,
+  );
   const admin = await prisma.user.upsert({
     where: { email: 'admin@steeze.com' },
     update: {},
@@ -115,7 +119,8 @@ async function main() {
     data: {
       designerId: designer1Profile.id,
       title: 'Classic Agbada Set',
-      description: 'Traditional three-piece Agbada set with intricate embroidery. Perfect for weddings and special occasions.',
+      description:
+        'Traditional three-piece Agbada set with intricate embroidery. Perfect for weddings and special occasions.',
       basePrice: 45000,
       currency: 'NGN',
       category: 'Agbada',
@@ -195,7 +200,8 @@ async function main() {
     data: {
       designerId: designer1Profile.id,
       title: 'Elegant Ankara Gown',
-      description: 'Floor-length Ankara gown with modern silhouette. Features side pockets and adjustable waist tie.',
+      description:
+        'Floor-length Ankara gown with modern silhouette. Features side pockets and adjustable waist tie.',
       basePrice: 28000,
       currency: 'NGN',
       category: 'Gown',
@@ -244,7 +250,8 @@ async function main() {
     data: {
       designerId: designer2Profile.id,
       title: 'Senator Suit',
-      description: 'Modern African senator suit with matching trousers. Perfect for business and formal events.',
+      description:
+        'Modern African senator suit with matching trousers. Perfect for business and formal events.',
       basePrice: 35000,
       currency: 'NGN',
       category: 'Suit',
