@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.steeze.app",
+      "sha256_cert_fingerprints": [
+        "F2:26:D9:68:15:F2:E4:47:2D:82:9F:AA:25:2F:DE:6D:8E:98:6A:FD:24:33:C5:4F:FB:EF:BB:29:29:19:D3:D0"
+      ]
+    }
+  }
+]
