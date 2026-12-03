@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Post,
   Body,
@@ -7,6 +8,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { ListAllRatingsDto, RemoveRatingDto } from './dto/moderate-rating.dto';
 import {
   ApiTags,
   ApiOperation,
@@ -25,6 +30,38 @@ import type { AuthenticatedUser } from '../../common/types/authenticated-user';
 @Controller('ratings')
 export class RatingsController {
   constructor(private readonly ratingsService: RatingsService) {}
+
+  @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Every rating, newest first, for moderation (admin only)',
+  })
+  async listAll(@Query() query: ListAllRatingsDto) {
+    const result = await this.ratingsService.listAll(query);
+    return {
+      success: true,
+      ...result,
+      message: 'Ratings retrieved successfully',
+    };
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Remove an abusive or fake rating; recalculates the designer average (admin only)',
+  })
+  async remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: RemoveRatingDto,
+  ) {
+    return this.ratingsService.remove(id, user.id, dto.reason);
+  }
 
   @Post('orders/:orderId/rate')
   @UseGuards(JwtAuthGuard)
