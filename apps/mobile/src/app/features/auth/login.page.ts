@@ -12,6 +12,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import {
+  GoogleAuthService,
+  GoogleSignInCancelledError
+} from '../../core/services/google-auth.service';
+import { GoogleButtonComponent } from '../../shared/components/google-button/google-button.component';
 import { LoginPayload } from '../../core/models/auth.models';
 
 @Component({
@@ -27,7 +32,8 @@ import { LoginPayload } from '../../core/models/auth.models';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    RouterModule
+    RouterModule,
+    GoogleButtonComponent
   ],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss'
@@ -39,11 +45,13 @@ export class LoginPage {
   });
 
   isSubmitting = false;
+  isGoogleBusy = false;
   errorMessage = '';
 
   constructor(
     private readonly formBuilder: FormBuilder,
     private readonly authService: AuthService,
+    readonly googleAuth: GoogleAuthService,
     private readonly router: Router
   ) {}
 
@@ -69,5 +77,37 @@ export class LoginPage {
         this.isSubmitting = false;
       }
     });
+  }
+
+  async continueWithGoogle(): Promise<void> {
+    if (this.isGoogleBusy || this.isSubmitting) {
+      return;
+    }
+
+    this.isGoogleBusy = true;
+    this.errorMessage = '';
+
+    try {
+      const idToken = await this.googleAuth.getIdToken();
+      // A Google account new to Steeze signs up as a customer from here;
+      // designers sign up from the register page with their shop details.
+      this.authService.loginWithGoogle({ idToken }).subscribe({
+        next: () => this.router.navigateByUrl('/tabs/home'),
+        error: (error) => {
+          this.errorMessage =
+            error?.error?.message ??
+            'Unable to sign in with Google. Please try again.';
+          this.isGoogleBusy = false;
+        },
+        complete: () => {
+          this.isGoogleBusy = false;
+        }
+      });
+    } catch (error) {
+      if (!(error instanceof GoogleSignInCancelledError)) {
+        this.errorMessage = 'Google sign-in failed. Please try again.';
+      }
+      this.isGoogleBusy = false;
+    }
   }
 }

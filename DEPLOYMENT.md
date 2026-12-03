@@ -115,6 +115,7 @@ Set the Render health check path to `/api/v1/health`.
 | `EMAIL_FROM` | no | Default `noreply@steeze.com` |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | for uploads | Without these, `POST /media/upload` returns 503 |
 | `FIREBASE_PROJECT_ID` / `_CLIENT_EMAIL` / `_PRIVATE_KEY` | for push | Without these, push delivery is a no-op |
+| `GOOGLE_CLIENT_IDS` | for Google sign-in | Comma separated OAuth client ids accepted as ID token audience: the **Web** client of Google Cloud project `steeze-joypinness` (Android uses it too). Empty = `POST /auth/google` answers 503 |
 | `CRON_SECRET` | for the weekly job | Bearer token Vercel Cron sends to `/tasks/auto-confirm` |
 | `RUN_DB_SEED` | no | Set to `true` to run the seed step on boot |
 
@@ -251,6 +252,17 @@ gives Ionic the Android back button; without it, back closes the app.
 Before uploading, install the release APK on an emulator or phone and sign in
 (a wrong password should show "Invalid credentials"): a web build that
 compiles can still render nothing on a device.
+
+Google sign-in uses the OAuth clients in Google Cloud project
+`steeze-joypinness` (owner joypinnesstech@gmail.com, consent screen in
+production). The Web client id is `googleWebClientId` in the mobile
+environments and `GOOGLE_CLIENT_IDS` on the API. Android clients register
+`com.steeze.app` with the SHA-1 of the release key
+(`37:01:69:6E:CC:E1:5E:42:97:57:07:7E:06:47:07:F0:EE:4D:38:BB`) and of the
+local debug key; a new signing key (e.g. Play App Signing) needs its own
+Android client or sign-in fails with `[28444] Developer console is not set up
+correctly`. For browser testing, `http://localhost:8100` is an authorised
+origin and `http://localhost:8100/auth/login` the redirect URI.
 
 Push notifications need the Firebase config files (`google-services.json`,
 `GoogleService-Info.plist`) added to the native projects, matched by the

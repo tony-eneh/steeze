@@ -8,6 +8,18 @@ const config: CapacitorConfig = {
   android: {
     // The app talks to the API over HTTPS only.
     allowMixedContent: false
+  },
+  plugins: {
+    SocialLogin: {
+      // Only Google is used; leaving the rest out keeps their SDKs (and the
+      // Facebook SDK's AD_ID permission) out of the APK.
+      providers: {
+        google: true,
+        facebook: false,
+        apple: false,
+        twitter: false
+      }
+    }
   }
 };
 

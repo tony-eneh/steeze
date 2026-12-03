@@ -13,6 +13,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import {
+  GoogleAuthService,
+  GoogleSignInCancelledError
+} from '../../core/services/google-auth.service';
+import { GoogleButtonComponent } from '../../shared/components/google-button/google-button.component';
 import { RegisterPayload } from '../../core/models/auth.models';
 
 @Component({
@@ -29,7 +34,8 @@ import { RegisterPayload } from '../../core/models/auth.models';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    RouterModule
+    RouterModule,
+    GoogleButtonComponent
   ],
   templateUrl: './register.page.html',
   styleUrl: './register.page.scss'
@@ -48,11 +54,13 @@ export class RegisterPage {
   });
 
   isSubmitting = false;
+  isGoogleBusy = false;
   errorMessage = '';
 
   constructor(
     private readonly formBuilder: FormBuilder,
     private readonly authService: AuthService,
+    readonly googleAuth: GoogleAuthService,
     private readonly router: Router
   ) {}
 
@@ -78,5 +86,60 @@ export class RegisterPage {
         this.isSubmitting = false;
       }
     });
+  }
+
+  /**
+   * Signs up with Google as the chosen account type. Names and email come
+   * from Google; a designer still needs the shop details filled in first.
+   */
+  async continueWithGoogle(): Promise<void> {
+    if (this.isGoogleBusy || this.isSubmitting) {
+      return;
+    }
+
+    const { role, businessName, shopAddress, shopCity, shopState } =
+      this.form.getRawValue();
+    const isDesigner = role === 'DESIGNER';
+
+    if (isDesigner && !(businessName && shopAddress && shopCity && shopState)) {
+      this.errorMessage =
+        'Fill in your business name, shop address, city and state first.';
+      return;
+    }
+
+    this.isGoogleBusy = true;
+    this.errorMessage = '';
+
+    try {
+      const idToken = await this.googleAuth.getIdToken();
+      this.authService
+        .loginWithGoogle({
+          idToken,
+          role: isDesigner ? 'DESIGNER' : 'CUSTOMER',
+          ...(isDesigner && {
+            businessName: businessName!,
+            shopAddress: shopAddress!,
+            shopCity: shopCity!,
+            shopState: shopState!
+          })
+        })
+        .subscribe({
+          next: () => this.router.navigateByUrl('/tabs/home'),
+          error: (error) => {
+            this.errorMessage =
+              error?.error?.message ??
+              'Unable to sign up with Google. Please try again.';
+            this.isGoogleBusy = false;
+          },
+          complete: () => {
+            this.isGoogleBusy = false;
+          }
+        });
+    } catch (error) {
+      if (!(error instanceof GoogleSignInCancelledError)) {
+        this.errorMessage = 'Google sign-up failed. Please try again.';
+      }
+      this.isGoogleBusy = false;
+    }
   }
 }

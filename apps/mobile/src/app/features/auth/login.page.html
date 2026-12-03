@@ -29,10 +29,20 @@
 
       <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
 
-      <button mat-flat-button color="primary" class="full-width" type="submit">
+      <button mat-flat-button color="primary" class="full-width" type="submit" [disabled]="isGoogleBusy">
         {{ isSubmitting ? 'Signing in...' : 'Sign in' }}
       </button>
     </form>
+
+    <ng-container *ngIf="googleAuth.isEnabled">
+      <div class="divider"><span>or</span></div>
+      <app-google-button
+        label="Continue with Google"
+        [busy]="isGoogleBusy"
+        [disabled]="isSubmitting"
+        (pressed)="continueWithGoogle()"
+      ></app-google-button>
+    </ng-container>
 
     <div class="links">
       <a routerLink="/auth/forgot-password">Forgot password?</a>
