@@ -1,55 +1,115 @@
 <div class="page-header">
   <div>
     <h2>Returns</h2>
-    <p class="muted">Review and resolve return requests.</p>
+    <p class="muted">Approve requests, send the courier and complete returns. Completing one refunds the customer.</p>
   </div>
-  <mat-form-field appearance="outline">
-    <mat-label>Status</mat-label>
-    <mat-select [formControl]="statusControl">
-      <mat-option value="">All</mat-option>
-      <mat-option value="PENDING">Pending</mat-option>
-      <mat-option value="APPROVED">Approved</mat-option>
-      <mat-option value="REJECTED">Rejected</mat-option>
-      <mat-option value="PICKUP_DISPATCHED">Pickup Dispatched</mat-option>
-      <mat-option value="RETURNED">Returned</mat-option>
-    </mat-select>
-  </mat-form-field>
+  <div class="filters">
+    <mat-form-field appearance="outline">
+      <mat-label>Status</mat-label>
+      <mat-select [formControl]="statusControl">
+        <mat-option value="">All statuses</mat-option>
+        @for (status of statuses; track status) {
+          <mat-option [value]="status">{{ status | enumLabel }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
 </div>
 
-<div class="loading" *ngIf="isLoading">
-  <mat-spinner diameter="28"></mat-spinner>
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+}
+
+<div class="table-card">
+  @if (isLoading) {
+    <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="returns" class="data-table">
+        <ng-container matColumnDef="order">
+          <th mat-header-cell *matHeaderCellDef>Order</th>
+          <td mat-cell *matCellDef="let request">
+            <a class="cell-main nowrap" [routerLink]="['/orders', request.order.id]">{{ request.order.orderNumber }}</a>
+            <div class="cell-sub nowrap">Asked {{ request.requestedAt | date: 'd MMM y' }}</div>
+            <div class="cell-sub nowrap">{{ request.order.totalPrice | naira }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="people">
+          <th mat-header-cell *matHeaderCellDef>Customer and designer</th>
+          <td mat-cell *matCellDef="let request">
+            {{ request.order.customer?.firstName }} {{ request.order.customer?.lastName }}
+            <div class="cell-sub">{{ request.order.designer?.businessName }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="reason">
+          <th mat-header-cell *matHeaderCellDef>Reason</th>
+          <td mat-cell *matCellDef="let request">
+            <div class="clip" [title]="request.reason">{{ request.reason }}</div>
+            <div class="cell-sub clip">{{ request.order.design?.title }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let request">
+            <app-status-chip [status]="request.status" kind="return"></app-status-chip>
+            <div class="cell-sub nowrap">Order: {{ request.order.status | enumLabel }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="notes">
+          <th mat-header-cell *matHeaderCellDef>Notes</th>
+          <td mat-cell *matCellDef="let request">
+            <div class="clip" [title]="request.adminNotes || ''">{{ request.adminNotes || '' }}</div>
+            @if (request.courierFee !== null && request.status === 'RETURNED') {
+              <div class="cell-sub nowrap">Courier fee: {{ request.courierFee | naira }}</div>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let request">
+            <div class="row-actions">
+              @for (definition of actionsFor(request); track definition.action) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [color]="definition.color"
+                  [disabled]="busyId === request.id"
+                  (click)="run(request, definition)"
+                >
+                  {{ definition.label }}
+                </button>
+              } @empty {
+                <span class="muted small">Nothing to do</span>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    </div>
+
+    @if (!returns.length && !error) {
+      <p class="empty-state">No return requests match this filter.</p>
+    }
+  }
+
+  <mat-paginator
+    [length]="meta.total"
+    [pageIndex]="meta.page - 1"
+    [pageSize]="meta.limit"
+    [pageSizeOptions]="pageSizes"
+    (page)="onPage($event)"
+    showFirstLastButtons
+    aria-label="Return request pages"
+  ></mat-paginator>
 </div>
-
-<table mat-table [dataSource]="returns" class="table" *ngIf="!isLoading">
-  <ng-container matColumnDef="order">
-    <th mat-header-cell *matHeaderCellDef>Order</th>
-    <td mat-cell *matCellDef="let request">{{ request.order.orderNumber }}</td>
-  </ng-container>
-
-  <ng-container matColumnDef="customer">
-    <th mat-header-cell *matHeaderCellDef>Customer</th>
-    <td mat-cell *matCellDef="let request">
-      {{ request.order.customer.firstName }} {{ request.order.customer.lastName }}
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="status">
-    <th mat-header-cell *matHeaderCellDef>Status</th>
-    <td mat-cell *matCellDef="let request">
-      <mat-chip color="primary" selected>{{ request.status }}</mat-chip>
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="actions">
-    <th mat-header-cell *matHeaderCellDef>Actions</th>
-    <td mat-cell *matCellDef="let request" class="actions">
-      <button mat-stroked-button color="primary" (click)="updateStatus(request, 'approve')">Approve</button>
-      <button mat-stroked-button color="warn" (click)="updateStatus(request, 'reject')">Reject</button>
-      <button mat-stroked-button color="accent" (click)="updateStatus(request, 'pickup-dispatched')">Dispatch</button>
-      <button mat-flat-button color="primary" (click)="updateStatus(request, 'returned')">Returned</button>
-    </td>
-  </ng-container>
-
-  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-  <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-</table>
