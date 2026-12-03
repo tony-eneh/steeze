@@ -161,7 +161,18 @@ export class FaqPage {
       title: 'Frequently asked questions',
       description:
         'Answers on escrow payments, the 2-day return window, measurements, delivery times, designer payouts, ratings and installing the Steeze app.',
-      path: 'faq'
+      path: 'faq',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: this.groups()
+          .flatMap((group) => group.items)
+          .map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: { '@type': 'Answer', text: item.a }
+          }))
+      }
     });
   }
 }
