@@ -30,7 +30,7 @@
 
     <ol class="relative">
       <li class="pointer-events-none absolute bottom-6 left-6 top-6 text-linen-300 stitch-y" aria-hidden="true"></li>
-      @for (step of steps; track step.title; let i = $index; let last = $last) {
+      @for (step of steps(); track step.title; let i = $index; let last = $last) {
         <li class="relative flex gap-6" [class.pb-10]="!last">
           <div class="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-700 text-marigold-400 shadow-card">
             <app-icon [name]="step.icon" [size]="22" />
@@ -54,7 +54,7 @@
       <p class="lede mt-5">You do not have to argue with a tailor or arrange a dispatch rider. Steeze runs the return.</p>
     </div>
     <div class="mt-12 grid gap-6 md:grid-cols-3">
-      @for (item of problems; track item.title) {
+      @for (item of problems(); track item.title) {
         <article class="card">
           <span class="icon-tile-warm"><app-icon [name]="item.icon" /></span>
           <h3 class="mt-5">{{ item.title }}</h3>

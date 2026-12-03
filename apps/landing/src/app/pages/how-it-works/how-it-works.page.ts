@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
+import { SettingsService } from '../../core/settings.service';
 import { AppDownloadComponent } from '../../components/app-download.component';
 import { DownloadButtonComponent } from '../../components/download-button.component';
 import { IconComponent } from '../../components/icon.component';
@@ -13,7 +14,9 @@ import { PageHeaderComponent } from '../../components/page-header.component';
   templateUrl: './how-it-works.page.html'
 })
 export class HowItWorksPage {
-  readonly steps = [
+  private readonly settings = inject(SettingsService);
+
+  readonly steps = computed(() => [
     {
       icon: 'shirt',
       title: 'Find a design',
@@ -42,20 +45,20 @@ export class HowItWorksPage {
     {
       icon: 'check',
       title: 'Confirm or return',
-      text: 'You have 2 calendar days from delivery to confirm you are happy or request a return. Confirming releases the funds. If you do nothing, the order auto-confirms once the 2-day window ends.'
+      text: `You have ${this.settings.calendarWindow()} from delivery to confirm you are happy or request a return. Confirming releases the funds. If you do nothing, the order auto-confirms once the ${this.settings.windowAdjective()} window ends.`
     },
     {
       icon: 'star',
       title: 'Rate each other',
       text: 'Once an order is confirmed, you and the designer can each leave a rating. Ratings only come from real completed orders.'
     }
-  ];
+  ]);
 
-  readonly problems = [
+  readonly problems = computed(() => [
     {
       icon: 'undo-2',
       title: 'Request a return',
-      text: 'Raise a return within 2 days of delivery with a reason. Steeze reviews it and dispatches a courier to collect the piece from you.'
+      text: `Raise a return within ${this.settings.window()} of delivery with a reason. Steeze reviews it and dispatches a courier to collect the piece from you.`
     },
     {
       icon: 'package',
@@ -67,7 +70,7 @@ export class HowItWorksPage {
       title: 'Who pays the courier',
       text: "Where the work was not up to standard, the flat return courier fee is deducted from the designer's held funds rather than charged to you."
     }
-  ];
+  ]);
 
   constructor(seo: SeoService) {
     seo.apply({

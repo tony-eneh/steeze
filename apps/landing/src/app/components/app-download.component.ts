@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, computed, inject } from '@angular/core';
+import { SettingsService } from '../core/settings.service';
 import { DownloadButtonComponent } from './download-button.component';
 import { IconComponent } from './icon.component';
 import { PhoneMockupComponent } from './phone-mockup.component';
@@ -21,7 +22,7 @@ import { PhoneMockupComponent } from './phone-mockup.component';
           <p class="mt-5 max-w-xl text-lg text-indigo-200">{{ lede }}</p>
 
           <ul class="mt-8 space-y-4">
-            @for (point of points; track point.text) {
+            @for (point of points ?? defaultPoints(); track point.text) {
               <li class="flex items-start gap-3">
                 <span class="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-marigold-400">
                   <app-icon [name]="point.icon" [size]="18" />
@@ -54,9 +55,17 @@ export class AppDownloadComponent {
   @Input() lede =
     'Browse catalogues, place and pay for orders, follow each one from the cutting table to your door, and confirm delivery when you are happy.';
 
-  @Input() points: { icon: string; text: string }[] = [
+  /** Leave unset for the customer points below. */
+  @Input() points: { icon: string; text: string }[] | null = null;
+
+  private readonly settings = inject(SettingsService);
+
+  readonly defaultPoints = computed(() => [
     { icon: 'ruler', text: 'Save your measurements once and reuse them on every order.' },
     { icon: 'truck', text: 'Get notified as your order is accepted, made, collected and delivered.' },
-    { icon: 'shield-check', text: 'Confirm delivery to release payment, or request a return within 2 days.' }
-  ];
+    {
+      icon: 'shield-check',
+      text: `Confirm delivery to release payment, or request a return within ${this.settings.window()}.`
+    }
+  ]);
 }

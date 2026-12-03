@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
+import { SettingsService } from '../../core/settings.service';
 import { AppDownloadComponent } from '../../components/app-download.component';
 import { DownloadButtonComponent } from '../../components/download-button.component';
 import { IconComponent } from '../../components/icon.component';
@@ -12,12 +13,14 @@ import { IconComponent } from '../../components/icon.component';
   templateUrl: './home.page.html'
 })
 export class HomePage {
-  readonly assurances = [
+  readonly settings = inject(SettingsService);
+
+  readonly assurances = computed(() => [
     { icon: 'shield-check', title: 'Escrow protection', text: 'Paid only when you confirm' },
-    { icon: 'rotate-ccw', title: '2-day returns', text: 'Courier collects it for you' },
+    { icon: 'rotate-ccw', title: `${this.settings.windowAdjective()} returns`, text: 'Courier collects it for you' },
     { icon: 'badge-check', title: 'Verified designers', text: 'Reviewed by the Steeze team' },
     { icon: 'truck', title: 'Courier delivery', text: 'Collected and brought to you' }
-  ];
+  ]);
 
   readonly reasons = [
     {
@@ -37,16 +40,16 @@ export class HomePage {
     }
   ];
 
-  readonly steps = [
+  readonly steps = computed(() => [
     { icon: 'shirt', title: 'Pick a design', text: 'Filter by category, budget, and designer rating.' },
     { icon: 'palette', title: 'Make it yours', text: 'Choose fabric, colour, and add-ons, and attach your measurements.' },
     { icon: 'lock', title: 'Pay into escrow', text: 'Your card is charged, but the designer is not paid yet.' },
     {
       icon: 'package',
       title: 'Receive and confirm',
-      text: 'A courier delivers to you. Confirm and the designer gets paid, or request a return within 2 days.'
+      text: `A courier delivers to you. Confirm and the designer gets paid, or request a return within ${this.settings.window()}.`
     }
-  ];
+  ]);
 
   constructor(seo: SeoService) {
     seo.apply({

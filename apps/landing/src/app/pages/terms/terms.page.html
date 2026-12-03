@@ -59,7 +59,7 @@
 
     <h2>6. Confirmation and release of funds</h2>
     <p>
-      The customer has 2 calendar days from delivery to confirm the order or
+      The customer has {{ settings.calendarWindow() }} from delivery to confirm the order or
       request a return. Confirming releases the funds to the designer, less the
       platform commission. If the customer takes no action, the order
       auto-confirms once that window ends and funds are released on the same
@@ -68,7 +68,7 @@
 
     <h2>7. Returns</h2>
     <p>
-      A return may be requested within the 2-day window with a stated reason.
+      A return may be requested within the {{ settings.windowAdjective() }} window with a stated reason.
       Steeze reviews the request and, where accepted, dispatches a courier to
       collect the garment from the customer and return it to the designer.
       Because garments are made to order against the customer's measurements,
