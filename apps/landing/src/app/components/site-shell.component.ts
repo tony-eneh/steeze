@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { DownloadButtonComponent } from './download-button.component';
 import { IconComponent } from './icon.component';
+import { JoypinnessCreditComponent } from './joypinness-credit.component';
 
 interface NavLink {
   path: string;
@@ -13,7 +14,7 @@ interface NavLink {
 @Component({
   selector: 'app-site-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, DownloadButtonComponent, IconComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, DownloadButtonComponent, IconComponent, JoypinnessCreditComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a
@@ -105,6 +106,7 @@ interface NavLink {
           <span class="inline-flex items-center gap-2">
             <app-icon name="shield-check" [size]="14" /> Payments processed by Paystack and held in escrow
           </span>
+          <app-joypinness-credit />
         </div>
       </div>
     </footer>
