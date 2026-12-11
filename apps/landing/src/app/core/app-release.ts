@@ -8,11 +8,11 @@
  *   sha256:  certutil -hashfile steeze.apk SHA256  or  sha256sum steeze.apk
  */
 export const APP_RELEASE = {
-  version: '1.0.4',
-  sizeBytes: 5_823_841,
+  version: '1.0.5',
+  sizeBytes: 5_888_377,
   /** Upload date, YYYY-MM-DD. */
-  publishedOn: '2026-12-03',
-  sha256: '6f159f9f3e2f5817d2b1bc578db8102101f948feb957b99f86cc981d9cf5b685',
+  publishedOn: '2026-12-11',
+  sha256: '33918627a68a66efe26f610a18f5f70d034eab1ea2446030e7f294722aae47af',
   url: 'https://pub-cb940773e9c2482fa14ae30a0963b3d0.r2.dev/steeze.apk',
   /** minSdkVersion 24 in apps/mobile/android/variables.gradle. */
   minAndroid: '7.0',
