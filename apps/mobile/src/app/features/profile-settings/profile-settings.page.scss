@@ -1,6 +1,44 @@
-ion-button.primary {
-  margin-top: 12px;
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
+.spaced {
+  margin-top: 16px;
+}
+
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-initial.photo {
+  width: 72px;
+  height: 72px;
+  font-size: 1.6rem;
+}
+
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.upload-button {
+  display: inline-flex;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #22306b;
+  color: #22306b;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.disabled {
+    opacity: 0.5;
+  }
+
+  input {
+    display: none;
+  }
+}
+
+.danger-card {
+  border-color: #f2c4be;
 }

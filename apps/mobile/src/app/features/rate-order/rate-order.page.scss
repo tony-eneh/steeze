@@ -1,11 +1,16 @@
-.score {
-  margin: 12px 0;
-  font-weight: 600;
+.stars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 8px 0 16px;
 }
 
-ion-button.primary {
-  margin-top: 12px;
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
+.score-label {
+  margin: 4px 0 0;
+  font-weight: 600;
+  min-height: 1.4em;
+}
+
+.submit {
+  margin-top: 16px;
 }

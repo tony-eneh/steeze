@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import {
   AlertController,
-  IonBadge,
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -12,24 +13,37 @@ import {
   IonInput,
   IonItem,
   IonLabel,
+  IonList,
   IonTitle,
   IonToggle,
-  IonToolbar,
-  ToastController
+  IonToolbar
 } from '@ionic/angular/standalone';
-import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountService } from '../../core/services/account.service';
-import { Address } from '../../core/models/account.models';
+import { ToastService } from '../../core/services/toast.service';
+import { Address, AddressPayload } from '../../core/models/account.models';
 import { readApiError } from '../../core/services/api-error';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { StatusPillComponent } from '../../shared/components/status-pill/status-pill.component';
+
+const EMPTY_FORM = {
+  label: '',
+  street: '',
+  city: '',
+  state: '',
+  postalCode: '',
+  isDefault: false
+};
 
 @Component({
   selector: 'app-addresses',
   standalone: true,
   imports: [
-    IonBadge,
+    IonBackButton,
     IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
@@ -39,45 +53,74 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
     IonInput,
     IonItem,
     IonLabel,
+    IonList,
     IonTitle,
     IonToggle,
     IonToolbar,
     FormsModule,
-    NgFor,
-    NgIf,
-    EmptyStateComponent
+    EmptyStateComponent,
+    ErrorStateComponent,
+    ListSkeletonComponent,
+    StatusPillComponent
   ],
   templateUrl: './addresses.page.html',
   styleUrl: './addresses.page.scss'
 })
-export class AddressesPage implements OnInit {
+export class AddressesPage {
   addresses: Address[] = [];
+  form = { ...EMPTY_FORM };
+  editingId = '';
+
   isLoading = true;
   isSaving = false;
   errorMessage = '';
 
-  label = '';
-  street = '';
-  city = '';
-  state = '';
-  isDefault = false;
-
   constructor(
     private readonly accountService: AccountService,
-    private readonly toastController: ToastController,
-    private readonly alertController: AlertController
+    private readonly toast: ToastService,
+    private readonly alerts: AlertController
   ) {}
 
-  ngOnInit(): void {
+  ionViewWillEnter(): void {
     this.load();
   }
 
   get canSave(): boolean {
-    return (
-      this.street.trim().length > 0 &&
-      this.city.trim().length > 0 &&
-      this.state.trim().length > 0
+    return [this.form.street, this.form.city, this.form.state].every(
+      (value) => value.trim().length > 0
     );
+  }
+
+  load(): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.accountService.listAddresses().subscribe({
+      next: (response) => {
+        this.addresses = response.data ?? [];
+        this.isLoading = false;
+      },
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load your addresses.');
+        this.isLoading = false;
+      }
+    });
+  }
+
+  edit(address: Address): void {
+    this.editingId = address.id;
+    this.form = {
+      label: address.label ?? '',
+      street: address.street,
+      city: address.city,
+      state: address.state,
+      postalCode: address.postalCode ?? '',
+      isDefault: address.isDefault
+    };
+  }
+
+  resetForm(): void {
+    this.editingId = '';
+    this.form = { ...EMPTY_FORM };
   }
 
   save(): void {
@@ -85,104 +128,72 @@ export class AddressesPage implements OnInit {
       return;
     }
 
+    const payload: AddressPayload = {
+      label: this.form.label.trim() || undefined,
+      street: this.form.street.trim(),
+      city: this.form.city.trim(),
+      state: this.form.state.trim(),
+      postalCode: this.form.postalCode.trim() || undefined,
+      isDefault: this.form.isDefault
+    };
+
     this.isSaving = true;
-    this.accountService
-      .createAddress({
-        label: this.label.trim() || undefined,
-        street: this.street.trim(),
-        city: this.city.trim(),
-        state: this.state.trim(),
-        isDefault: this.isDefault
-      })
-      .subscribe({
-        next: () => {
-          this.isSaving = false;
-          this.resetForm();
-          void this.notify('Address saved.');
-          this.load();
-        },
-        error: (error) => {
-          this.isSaving = false;
-          void this.notify(readApiError(error, 'Could not save the address.'));
-        }
-      });
-  }
+    const request = this.editingId
+      ? this.accountService.updateAddress(this.editingId, payload)
+      : this.accountService.createAddress(payload);
 
-  makeDefault(address: Address): void {
-    if (address.isDefault) {
-      return;
-    }
-
-    this.accountService
-      .updateAddress(address.id, { isDefault: true })
-      .subscribe({
-        next: () => {
-          void this.notify('Default delivery address updated.');
-          this.load();
-        },
-        error: (error) => {
-          void this.notify(readApiError(error, 'Could not update the address.'));
-        }
-      });
-  }
-
-  async remove(address: Address): Promise<void> {
-    const alert = await this.alertController.create({
-      header: 'Delete address',
-      message: `Remove ${address.label || address.street}?`,
-      buttons: [
-        { text: 'Cancel', role: 'cancel' },
-        {
-          text: 'Delete',
-          role: 'destructive',
-          handler: () => {
-            this.accountService.deleteAddress(address.id).subscribe({
-              next: () => {
-                void this.notify('Address deleted.');
-                this.load();
-              },
-              error: (error) => {
-                void this.notify(
-                  readApiError(error, 'Could not delete the address.')
-                );
-              }
-            });
-          }
-        }
-      ]
-    });
-
-    await alert.present();
-  }
-
-  private load(): void {
-    this.isLoading = true;
-    this.accountService.listAddresses().subscribe({
-      next: (response) => {
-        this.addresses = response.data ?? [];
-        this.isLoading = false;
+    request.subscribe({
+      next: () => {
+        this.isSaving = false;
+        void this.toast.show(this.editingId ? 'Address updated.' : 'Address saved.');
+        this.resetForm();
+        this.load();
       },
-      error: () => {
-        this.errorMessage = 'Unable to load your addresses.';
-        this.isLoading = false;
+      error: (error) => {
+        this.isSaving = false;
+        void this.toast.show(readApiError(error, 'Could not save the address.'));
       }
     });
   }
 
-  private resetForm(): void {
-    this.label = '';
-    this.street = '';
-    this.city = '';
-    this.state = '';
-    this.isDefault = false;
+  makeDefault(address: Address): void {
+    this.accountService.updateAddress(address.id, { isDefault: true }).subscribe({
+      next: () => {
+        void this.toast.show('Default delivery address updated.');
+        this.load();
+      },
+      error: (error) => {
+        void this.toast.show(readApiError(error, 'Could not update the address.'));
+      }
+    });
   }
 
-  private async notify(message: string): Promise<void> {
-    const toast = await this.toastController.create({
-      message,
-      duration: 3000,
-      position: 'bottom'
+  async remove(address: Address): Promise<void> {
+    const alert = await this.alerts.create({
+      header: 'Delete address',
+      message: `Remove ${address.label || address.street}? Orders already placed still go to the address they were placed with.`,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: 'Delete', role: 'destructive' }
+      ]
     });
-    await toast.present();
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role !== 'destructive') {
+      return;
+    }
+
+    this.accountService.deleteAddress(address.id).subscribe({
+      next: () => {
+        if (this.editingId === address.id) {
+          this.resetForm();
+        }
+        void this.toast.show('Address deleted.');
+        this.load();
+      },
+      error: (error) => {
+        void this.toast.show(readApiError(error, 'Could not delete the address.'));
+      }
+    });
   }
 }

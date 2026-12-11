@@ -1,55 +1,63 @@
 import { Component, OnInit } from '@angular/core';
 import {
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCard,
   IonCardContent,
   IonCardHeader,
   IonCardTitle,
   IonContent,
   IonHeader,
+  IonIcon,
   IonItem,
-  IonLabel,
   IonRadio,
   IonRadioGroup,
   IonTextarea,
   IonTitle,
-  IonToolbar,
-  ToastController
+  IonToolbar
 } from '@ionic/angular/standalone';
-import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DesignsService } from '../../core/services/designs.service';
 import { AccountService } from '../../core/services/account.service';
 import { OrdersService } from '../../core/services/orders.service';
 import { MeasurementsService } from '../../core/services/measurements.service';
+import { SettingsService } from '../../core/services/settings.service';
+import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 import { DesignDetail } from '../../core/models/design.models';
 import { Address } from '../../core/models/account.models';
 import { readApiError } from '../../core/services/api-error';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
   imports: [
+    IonBackButton,
     IonButton,
+    IonButtons,
     IonCard,
     IonCardContent,
     IonCardHeader,
     IonCardTitle,
     IonContent,
     IonHeader,
+    IonIcon,
     IonItem,
-    IonLabel,
     IonRadio,
     IonRadioGroup,
     IonTextarea,
     IonTitle,
     IonToolbar,
     FormsModule,
-    RouterModule,
-    NgFor,
-    NgIf,
-    DecimalPipe
+    RouterLink,
+    MoneyPipe,
+    ErrorStateComponent,
+    ListSkeletonComponent
   ],
   templateUrl: './checkout.page.html',
   styleUrl: './checkout.page.scss'
@@ -59,7 +67,9 @@ export class CheckoutPage implements OnInit {
   addresses: Address[] = [];
   selectedAddressId = '';
   specialInstructions = '';
+  deliveryFee = 0;
 
+  designId = '';
   fabricOptionId = '';
   sizeLabel = '';
   addOnIds: string[] = [];
@@ -76,13 +86,18 @@ export class CheckoutPage implements OnInit {
     private readonly accountService: AccountService,
     private readonly ordersService: OrdersService,
     private readonly measurementsService: MeasurementsService,
-    private readonly toastController: ToastController
+    private readonly settings: SettingsService,
+    private readonly auth: AuthService,
+    private readonly toast: ToastService
   ) {}
+
+  get isDesigner(): boolean {
+    return this.auth.isDesigner();
+  }
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
-    const designId = params.get('designId') ?? '';
-
+    this.designId = params.get('designId') ?? '';
     this.fabricOptionId = params.get('fabricOptionId') ?? '';
     this.sizeLabel = params.get('sizeLabel') ?? '';
     this.addOnIds = (params.get('addOnIds') ?? '')
@@ -90,45 +105,54 @@ export class CheckoutPage implements OnInit {
       .map((id) => id.trim())
       .filter(Boolean);
 
-    if (!designId) {
-      this.errorMessage = 'Pick a design before checking out.';
-      this.isLoading = false;
-      return;
-    }
-
-    this.designsService.getDesign(designId).subscribe({
-      next: (response) => {
-        this.design = response.data;
-        this.isLoading = false;
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load that design.';
-        this.isLoading = false;
-      }
+    this.settings.getPublic().subscribe((settings) => {
+      this.deliveryFee = Number(settings.deliveryFee) || 0;
     });
 
-    this.accountService.listAddresses().subscribe({
-      next: (response) => {
-        this.addresses = response.data ?? [];
-        this.selectedAddressId =
-          this.addresses.find((address) => address.isDefault)?.id ??
-          this.addresses[0]?.id ??
-          '';
-      }
-    });
+    this.loadDesign();
+  }
 
-    // Purely informational: the API attaches measurements server-side.
+  /** Addresses and measurements change on other pages; re-read on return. */
+  ionViewWillEnter(): void {
+    this.loadAddresses();
     this.measurementsService.getMine().subscribe({
       next: () => (this.measurementsLinked = true),
       error: () => (this.measurementsLinked = false)
     });
   }
 
-  get selectedFabricName(): string | null {
+  loadDesign(): void {
+    if (!this.designId) {
+      this.errorMessage = 'Pick a design before checking out.';
+      this.isLoading = false;
+      return;
+    }
+
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.designsService.getDesign(this.designId).subscribe({
+      next: (response) => {
+        this.design = response.data;
+        this.isLoading = false;
+      },
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load that design.');
+        this.isLoading = false;
+      }
+    });
+  }
+
+  get selectedFabric() {
     return (
-      this.design?.fabricOptions.find(
-        (option) => option.id === this.fabricOptionId
-      )?.name ?? null
+      this.design?.fabricOptions.find((option) => option.id === this.fabricOptionId) ??
+      null
+    );
+  }
+
+  get selectedSize() {
+    return (
+      this.design?.sizePricings.find((pricing) => pricing.sizeLabel === this.sizeLabel) ??
+      null
     );
   }
 
@@ -138,23 +162,18 @@ export class CheckoutPage implements OnInit {
     );
   }
 
+  /** The API's sum: base, options, add-ons and the flat delivery fee. */
   get total(): number {
     if (!this.design) {
       return 0;
     }
 
-    const fabric = this.design.fabricOptions.find(
-      (option) => option.id === this.fabricOptionId
-    );
-    const size = this.design.sizePricings.find(
-      (pricing) => pricing.sizeLabel === this.sizeLabel
-    );
-
     return (
       Number(this.design.basePrice) +
-      Number(fabric?.priceAdjustment ?? 0) +
-      Number(size?.priceAdjustment ?? 0) +
-      this.selectedAddOns.reduce((sum, addOn) => sum + Number(addOn.price), 0)
+      Number(this.selectedFabric?.priceAdjustment ?? 0) +
+      Number(this.selectedSize?.priceAdjustment ?? 0) +
+      this.selectedAddOns.reduce((sum, addOn) => sum + Number(addOn.price), 0) +
+      this.deliveryFee
     );
   }
 
@@ -178,24 +197,34 @@ export class CheckoutPage implements OnInit {
       .subscribe({
         next: (response) => {
           this.isPlacing = false;
-          // Payment picks the order up from here and hands off to Paystack.
+          // Payment takes over from here; back from it should land on the
+          // order, not on a checkout that would place a second one.
           void this.router.navigate(['/payment'], {
-            queryParams: { orderId: response.data.id }
+            queryParams: { orderId: response.data.id },
+            replaceUrl: true
           });
         },
         error: (error) => {
           this.isPlacing = false;
-          void this.notify(readApiError(error, 'Could not place the order.'));
+          void this.toast.show(readApiError(error, 'Could not place the order.'));
         }
       });
   }
 
-  private async notify(message: string): Promise<void> {
-    const toast = await this.toastController.create({
-      message,
-      duration: 3000,
-      position: 'bottom'
+  private loadAddresses(): void {
+    this.accountService.listAddresses().subscribe({
+      next: (response) => {
+        this.addresses = response.data ?? [];
+        const stillThere = this.addresses.some(
+          (address) => address.id === this.selectedAddressId
+        );
+        if (!stillThere) {
+          this.selectedAddressId =
+            this.addresses.find((address) => address.isDefault)?.id ??
+            this.addresses[0]?.id ??
+            '';
+        }
+      }
     });
-    await toast.present();
   }
 }

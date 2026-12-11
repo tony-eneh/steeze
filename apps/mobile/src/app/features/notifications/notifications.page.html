@@ -1,45 +1,51 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profile"></ion-back-button>
+    </ion-buttons>
     <ion-title>Notifications</ion-title>
     <ion-buttons slot="end">
-      <ion-button *ngIf="unreadCount" (click)="markAllAsRead()">
-        Mark all read
-      </ion-button>
+      @if (unreadCount() > 0) {
+        <ion-button (click)="markAllAsRead()">Mark all read</ion-button>
+      }
     </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading notifications...</ion-card-content>
-  </ion-card>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  @if (isLoading && !notifications.length) {
+    <app-list-skeleton [rows]="5"></app-list-skeleton>
+  } @else if (errorMessage && !notifications.length) {
+    <app-error-state [message]="errorMessage" (retry)="reload()"></app-error-state>
+  } @else if (!notifications.length) {
+    <app-empty-state
+      icon="notifications-outline"
+      title="Nothing yet"
+      message="Order, payment and return updates will show up here."
+    ></app-empty-state>
+  } @else {
+    <ion-list>
+      @for (notification of notifications; track notification.id) {
+        <ion-item button [detail]="false" [class.unread]="!notification.isRead" (click)="open(notification)">
+          <ion-icon slot="start" [name]="iconFor(notification.type)" aria-hidden="true"></ion-icon>
+          <ion-label class="ion-text-wrap">
+            <h3>{{ notification.title }}</h3>
+            <p>{{ notification.body }}</p>
+            <p class="when">{{ notification.createdAt | date: 'd MMM, h:mm a' }}</p>
+          </ion-label>
+          @if (!notification.isRead) {
+            <span slot="end" class="dot" aria-label="Unread"></span>
+          }
+        </ion-item>
+      }
+    </ion-list>
+  }
 
-  <ion-list *ngIf="!isLoading && notifications.length">
-    <ion-item
-      *ngFor="let notification of notifications"
-      button
-      (click)="open(notification)"
-    >
-      <ion-label>
-        <h3>
-          {{ notification.title }}
-          <ion-badge *ngIf="!notification.isRead" color="primary">New</ion-badge>
-        </h3>
-        <p>{{ notification.body }}</p>
-      </ion-label>
-      <ion-note slot="end">
-        {{ notification.createdAt | date: 'short' }}
-      </ion-note>
-    </ion-item>
-  </ion-list>
-
-  <app-empty-state
-    *ngIf="!isLoading && !notifications.length && !errorMessage"
-    title="Nothing yet"
-    message="Order, payment and return updates will show up here."
-  ></app-empty-state>
+  <ion-infinite-scroll [disabled]="!hasMore" (ionInfinite)="loadMore($event)">
+    <ion-infinite-scroll-content></ion-infinite-scroll-content>
+  </ion-infinite-scroll>
 </ion-content>

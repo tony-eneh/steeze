@@ -1,0 +1,15 @@
+.filters {
+  padding-top: 8px;
+}
+
+.order-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+
+  strong {
+    color: #1a1a24;
+  }
+}

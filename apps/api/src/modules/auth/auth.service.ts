@@ -19,6 +19,9 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { GoogleAuthDto } from './dto/google-auth.dto';
 import { GoogleIdTokenVerifier } from './google-id-token.verifier';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { platformUrl } from '../../common/platform-url';
+import { Prisma, UserRole } from '@prisma/client';
 
 const PASSWORD_RESET_TTL_MINUTES = 30;
 const EMAIL_VERIFICATION_TTL_HOURS = 24;
@@ -36,69 +39,78 @@ export class AuthService {
   ) {}
 
   async register(registerDto: RegisterDto) {
-    const { email, password, role, ...userData } = registerDto;
+    const { password, role, ...userData } = registerDto;
+    const email = this.normalizeEmail(registerDto.email);
 
-    // Check if user already exists
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
-    });
+    if (
+      role === 'DESIGNER' &&
+      (!registerDto.businessName ||
+        !registerDto.shopAddress ||
+        !registerDto.shopCity ||
+        !registerDto.shopState)
+    ) {
+      throw new BadRequestException(
+        'Designer registration requires businessName, shopAddress, shopCity, and shopState',
+      );
+    }
+
+    // Emails are compared case-insensitively: rows created before addresses
+    // were normalised may still hold mixed case.
+    const existingUser = await this.findByEmail(email);
 
     if (existingUser) {
       throw new ConflictException('User with this email already exists');
     }
 
-    // Hash password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Create user
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        role,
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        phone: userData.phone,
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        createdAt: true,
-      },
-    });
-
-    // If designer, create designer profile
-    if (role === 'DESIGNER') {
-      if (
-        !registerDto.businessName ||
-        !registerDto.shopAddress ||
-        !registerDto.shopCity ||
-        !registerDto.shopState
-      ) {
-        // Delete user if designer profile data is incomplete
-        await this.prisma.user.delete({ where: { id: user.id } });
-        throw new BadRequestException(
-          'Designer registration requires businessName, shopAddress, shopCity, and shopState',
-        );
-      }
-
-      // Generate slug from business name
-      const slug = this.generateSlug(registerDto.businessName);
-
-      await this.prisma.designerProfile.create({
+    let user: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      role: UserRole;
+      createdAt: Date;
+      tokenVersion: number;
+    };
+    try {
+      user = await this.prisma.user.create({
         data: {
-          userId: user.id,
-          businessName: registerDto.businessName,
-          slug,
-          bio: registerDto.bio,
-          shopAddress: registerDto.shopAddress,
-          shopCity: registerDto.shopCity,
-          shopState: registerDto.shopState,
+          email,
+          passwordHash,
+          role,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          phone: userData.phone,
+          ...(role === 'DESIGNER' && {
+            designerProfile: {
+              create: {
+                businessName: registerDto.businessName!,
+                slug: await this.uniqueSlug(registerDto.businessName!),
+                bio: registerDto.bio,
+                shopAddress: registerDto.shopAddress!,
+                shopCity: registerDto.shopCity!,
+                shopState: registerDto.shopState!,
+              },
+            },
+          }),
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          createdAt: true,
+          tokenVersion: true,
         },
       });
+    } catch (error) {
+      // Two sign-ups for the same email racing each other
+      if (this.isUniqueViolation(error)) {
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
     }
 
     // A failed verification email must not fail the registration itself; the
@@ -112,22 +124,25 @@ export class AuthService {
       );
     }
 
-    // Generate tokens
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
+    const tokens = await this.generateTokens(user);
 
     return {
-      user,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
       ...tokens,
     };
   }
 
   async login(loginDto: LoginDto) {
-    const { email, password } = loginDto;
+    const { password } = loginDto;
 
-    // Find user
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await this.findByEmail(loginDto.email);
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -138,7 +153,7 @@ export class AuthService {
     // saying so here leaks nothing new.
     if (!user.passwordHash) {
       throw new UnauthorizedException(
-        'This account uses Google sign-in. Continue with Google, or reset your password to set one.',
+        'This account uses Google sign-in. Continue with Google, or use "Forgot password" to set a password.',
       );
     }
 
@@ -154,17 +169,10 @@ export class AuthService {
       throw new UnauthorizedException('Account is inactive');
     }
 
-    // Generate tokens
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
+    const tokens = await this.generateTokens(user);
 
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
+      user: this.publicUser(user),
       ...tokens,
     };
   }
@@ -191,10 +199,7 @@ export class AuthService {
     const existing =
       (await this.prisma.user.findUnique({
         where: { googleId: identity.googleId },
-      })) ??
-      (await this.prisma.user.findFirst({
-        where: { email: { equals: identity.email, mode: 'insensitive' } },
-      }));
+      })) ?? (await this.findByEmail(identity.email));
 
     if (existing) {
       if (!existing.isActive) {
@@ -208,6 +213,12 @@ export class AuthService {
         );
       }
 
+      // An unverified password account may have been registered by someone
+      // other than the owner of the email. Google proves who owns it, so the
+      // password set by whoever registered first stops working, along with
+      // any sessions it opened.
+      const takeOver = !existing.isEmailVerified;
+
       const user =
         existing.googleId && existing.isEmailVerified
           ? existing
@@ -217,10 +228,14 @@ export class AuthService {
                 googleId: identity.googleId,
                 isEmailVerified: true,
                 avatarUrl: existing.avatarUrl ?? identity.avatarUrl,
+                ...(takeOver && {
+                  passwordHash: null,
+                  tokenVersion: { increment: 1 },
+                }),
               },
             });
 
-      const tokens = await this.generateTokens(user.id, user.email, user.role);
+      const tokens = await this.generateTokens(user);
       return { user: this.publicUser(user), isNewUser: false, ...tokens };
     }
 
@@ -237,33 +252,54 @@ export class AuthService {
 
     const { firstName, lastName } = this.splitGoogleName(identity);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: identity.email,
-        googleId: identity.googleId,
-        passwordHash: null,
-        role,
-        firstName,
-        lastName,
-        phone: dto.phone,
-        avatarUrl: identity.avatarUrl,
-        isEmailVerified: true,
-        ...(role === 'DESIGNER' && {
-          designerProfile: {
-            create: {
-              businessName: dto.businessName!,
-              slug: this.generateSlug(dto.businessName!),
-              bio: dto.bio,
-              shopAddress: dto.shopAddress!,
-              shopCity: dto.shopCity!,
-              shopState: dto.shopState!,
+    let user;
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email: this.normalizeEmail(identity.email),
+          googleId: identity.googleId,
+          passwordHash: null,
+          role,
+          firstName,
+          lastName,
+          phone: dto.phone,
+          avatarUrl: identity.avatarUrl,
+          isEmailVerified: true,
+          ...(role === 'DESIGNER' && {
+            designerProfile: {
+              create: {
+                businessName: dto.businessName!,
+                slug: await this.uniqueSlug(dto.businessName!),
+                bio: dto.bio,
+                shopAddress: dto.shopAddress!,
+                shopCity: dto.shopCity!,
+                shopState: dto.shopState!,
+              },
             },
-          },
-        }),
-      },
-    });
+          }),
+        },
+      });
+    } catch (error) {
+      // A first sign-in from two devices at once: the other request created
+      // the account, so log in to it.
+      if (this.isUniqueViolation(error)) {
+        const created = await this.prisma.user.findUnique({
+          where: { googleId: identity.googleId },
+        });
+        if (created?.isActive) {
+          const tokens = await this.generateTokens(created);
+          return {
+            user: this.publicUser(created),
+            isNewUser: false,
+            ...tokens,
+          };
+        }
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
 
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
+    const tokens = await this.generateTokens(user);
     return { user: this.publicUser(user), isNewUser: true, ...tokens };
   }
 
@@ -277,11 +313,14 @@ export class AuthService {
         where: { id: payload.sub },
       });
 
-      if (!user || !user.isActive) {
+      // Tokens issued before versioning carry no version; they count as 0.
+      const version = typeof payload.ver === 'number' ? payload.ver : 0;
+
+      if (!user || !user.isActive || version !== user.tokenVersion) {
         throw new UnauthorizedException('Invalid refresh token');
       }
 
-      return this.generateTokens(user.id, user.email, user.role);
+      return this.generateTokens(user);
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
@@ -294,9 +333,7 @@ export class AuthService {
       message: 'If the email exists, a reset link has been sent',
     };
 
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await this.findByEmail(email);
 
     if (!user || !user.isActive) {
       return genericResponse;
@@ -344,9 +381,11 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
     await this.prisma.$transaction([
+      // A reset is what someone does when they think the account is
+      // compromised, so sign every device out.
       this.prisma.user.update({
         where: { id: record.userId },
-        data: { passwordHash },
+        data: { passwordHash, tokenVersion: { increment: 1 } },
       }),
       this.prisma.passwordResetToken.update({
         where: { id: record.id },
@@ -355,6 +394,79 @@ export class AuthService {
     ]);
 
     return { message: 'Password has been reset. You can now log in.' };
+  }
+
+  /**
+   * Change the password, or set one on an account created through Google.
+   * Every other session is signed out; the caller gets fresh tokens.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
+
+    if (user.passwordHash) {
+      const matches =
+        !!dto.currentPassword &&
+        (await bcrypt.compare(dto.currentPassword, user.passwordHash));
+      if (!matches) {
+        throw new BadRequestException('Current password is incorrect');
+      }
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await bcrypt.hash(dto.newPassword, 12),
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    const tokens = await this.generateTokens(updated);
+    return { message: 'Password updated', ...tokens };
+  }
+
+  /** Revoke every refresh token the user holds, on every device. */
+  async logoutEverywhere(userId: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { tokenVersion: { increment: 1 } },
+    });
+
+    return { message: 'Signed out on every device' };
+  }
+
+  /** The signed-in user, plus whether they can log in with a password. */
+  async me(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        avatarUrl: true,
+        role: true,
+        isActive: true,
+        isEmailVerified: true,
+        passwordHash: true,
+        googleId: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const { passwordHash, googleId, ...rest } = user;
+    return {
+      ...rest,
+      hasPassword: !!passwordHash,
+      hasGoogle: !!googleId,
+    };
   }
 
   async sendEmailVerification(userId: string) {
@@ -440,23 +552,29 @@ export class AuthService {
   }
 
   private get webUrl(): string {
-    return (
-      this.configService.get<string>('PLATFORM_URL') ?? 'https://steeze.com'
-    ).replace(/\/$/, '');
+    return platformUrl(this.configService);
   }
 
-  private async generateTokens(userId: string, email: string, role: string) {
-    const payload = { sub: userId, email, role };
+  private async generateTokens(user: {
+    id: string;
+    email: string;
+    role: string;
+    tokenVersion?: number;
+  }) {
+    const payload = { sub: user.id, email: user.email, role: user.role };
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.configService.get('JWT_SECRET'),
         expiresIn: this.configService.get('JWT_EXPIRES_IN'),
       }),
-      this.jwtService.signAsync(payload, {
-        secret: this.configService.get('JWT_REFRESH_SECRET'),
-        expiresIn: this.configService.get('JWT_REFRESH_EXPIRES_IN'),
-      }),
+      this.jwtService.signAsync(
+        { ...payload, ver: user.tokenVersion ?? 0 },
+        {
+          secret: this.configService.get('JWT_REFRESH_SECRET'),
+          expiresIn: this.configService.get('JWT_REFRESH_EXPIRES_IN'),
+        },
+      ),
     ]);
 
     return {
@@ -507,5 +625,42 @@ export class AuthService {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
+  }
+
+  /** A slug no other designer has, suffixed when the plain one is taken. */
+  private async uniqueSlug(businessName: string): Promise<string> {
+    const base = this.generateSlug(businessName) || 'designer';
+    let slug = base;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const taken = await this.prisma.designerProfile.findUnique({
+        where: { slug },
+      });
+      if (!taken) {
+        return slug;
+      }
+      slug = `${base}-${crypto.randomBytes(3).toString('hex')}`;
+    }
+
+    return `${base}-${crypto.randomBytes(6).toString('hex')}`;
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  private findByEmail(email: string) {
+    return this.prisma.user.findFirst({
+      where: {
+        email: { equals: this.normalizeEmail(email), mode: 'insensitive' },
+      },
+    });
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    );
   }
 }

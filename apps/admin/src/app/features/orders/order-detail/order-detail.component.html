@@ -1,0 +1,302 @@
+<a class="back-link" routerLink="/orders"><mat-icon>arrow_back</mat-icon> Orders</a>
+
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+} @else if (error && !order) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (order) {
+  <div class="page-header">
+    <div>
+      <h2>{{ order.orderNumber }}</h2>
+      <p class="muted">
+        Placed {{ order.createdAt | date: 'd MMM y, HH:mm' }} ·
+        <app-copy-id [value]="order.id" label="Order ID"></app-copy-id>
+      </p>
+    </div>
+    <app-status-chip [status]="order.status" class="big-status"></app-status-chip>
+  </div>
+
+  @if (error) {
+    <div class="error-state" role="alert">{{ error }}</div>
+  }
+
+  <section class="panel actions-panel" aria-label="Order actions">
+    @if (courierActions.length || overrideActions.length) {
+      @if (courierActions.length) {
+        <div class="action-group">
+          <p class="group-title">Courier</p>
+          <div class="row-actions">
+            @for (definition of courierActions; track definition.action) {
+              <button mat-flat-button type="button" [color]="definition.color" [disabled]="!!busyAction" (click)="run(definition)">
+                <mat-icon>{{ definition.icon }}</mat-icon>
+                {{ definition.label }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+      @if (overrideActions.length) {
+        <div class="action-group">
+          <p class="group-title">Act for the designer or customer</p>
+          <div class="row-actions">
+            @for (definition of overrideActions; track definition.action) {
+              <button mat-stroked-button type="button" [color]="definition.color" [disabled]="!!busyAction" (click)="run(definition)">
+                <mat-icon>{{ definition.icon }}</mat-icon>
+                {{ definition.label }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+      @if (busyAction) {
+        <mat-spinner diameter="20" class="busy"></mat-spinner>
+      }
+    } @else {
+      <p class="muted no-actions">
+        No admin actions for an order that is {{ order.status | enumLabel | lowercase }}.
+        @if (order.returnRequest) {
+          Manage the return from <a routerLink="/returns">Returns</a>.
+        }
+      </p>
+    }
+  </section>
+
+  <div class="detail-grid">
+    <section class="panel">
+      <h3>Customer</h3>
+      <dl class="facts">
+        <dt>Name</dt>
+        <dd><a [routerLink]="['/users', order.customer.id]">{{ order.customer.firstName }} {{ order.customer.lastName }}</a></dd>
+        <dt>Email</dt>
+        <dd>{{ order.customer.email || 'Not given' }}</dd>
+        <dt>Phone</dt>
+        <dd>{{ order.customer.phone || 'Not given' }}</dd>
+        <dt>Deliver to</dt>
+        <dd>
+          @if (order.deliveryAddress?.label) {
+            <strong>{{ order.deliveryAddress?.label }}</strong><br />
+          }
+          @for (line of addressLines(order); track $index) {
+            {{ line }}<br />
+          }
+        </dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h3>Designer</h3>
+      <dl class="facts">
+        <dt>Shop</dt>
+        <dd><a [routerLink]="['/designers', order.designer.id]">{{ order.designer.businessName }}</a></dd>
+        <dt>Phone</dt>
+        <dd>{{ order.designer.user.phone || 'Not given' }}</dd>
+        <dt>Pickup from</dt>
+        <dd>{{ order.designer.shopAddress }}<br />{{ order.designer.shopCity }}, {{ order.designer.shopState }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h3>Design</h3>
+      <div class="design">
+        @if (order.design.images[0]; as image) {
+          <img [src]="image.url" [alt]="image.altText || order.design.title" width="88" height="88" loading="lazy" />
+        }
+        <div>
+          <strong>{{ order.design.title }}</strong>
+          <div class="muted small">{{ order.design.category }}</div>
+        </div>
+      </div>
+      <dl class="facts">
+        <dt>Size</dt>
+        <dd>{{ order.sizeLabel || 'Made to measure' }}</dd>
+        <dt>Fabric</dt>
+        <dd>
+          @if (order.fabricSelection) {
+            {{ order.fabricSelection.fabricOption.name }}
+            @if (order.fabricSelection.fabricOption.color) {
+              <span class="muted">({{ order.fabricSelection.fabricOption.color }})</span>
+            }
+          } @else {
+            Designer's default
+          }
+        </dd>
+        <dt>Add-ons</dt>
+        <dd>
+          @for (selection of order.addOnSelections; track selection.addOn.id) {
+            {{ selection.addOn.name }} <span class="muted">({{ selection.price | naira }})</span><br />
+          } @empty {
+            None
+          }
+        </dd>
+        <dt>Instructions</dt>
+        <dd class="pre">{{ order.specialInstructions || 'None' }}</dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h3>Price</h3>
+      <dl class="facts">
+        <dt>Base price</dt>
+        <dd>{{ order.basePrice | naira }}</dd>
+        @if (isNonZero(order.fabricPriceAdjustment)) {
+          <dt>Fabric</dt>
+          <dd>{{ order.fabricPriceAdjustment | naira }}</dd>
+        }
+        @if (isNonZero(order.sizePriceAdjustment)) {
+          <dt>Size</dt>
+          <dd>{{ order.sizePriceAdjustment | naira }}</dd>
+        }
+        @if (isNonZero(order.addOnsTotal)) {
+          <dt>Add-ons</dt>
+          <dd>{{ order.addOnsTotal | naira }}</dd>
+        }
+        <dt>Delivery</dt>
+        <dd>{{ order.deliveryFee | naira }}</dd>
+        <dt class="total">Total paid</dt>
+        <dd class="total">{{ order.totalPrice | naira }}</dd>
+        <dt>Commission</dt>
+        <dd>{{ order.platformCommission | naira }}</dd>
+        <dt>Designer gets</dt>
+        <dd>{{ designerShare(order) | naira }} <span class="muted small">on release</span></dd>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h3>Payment</h3>
+      @if (order.payment; as payment) {
+        <dl class="facts">
+          <dt>Status</dt>
+          <dd><app-status-chip [status]="payment.status" kind="payment"></app-status-chip></dd>
+          <dt>Amount</dt>
+          <dd>{{ payment.amount | naira }}</dd>
+          <dt>Reference</dt>
+          <dd>
+            @if (payment.externalRef) {
+              <app-copy-id [value]="payment.externalRef" label="Reference" [full]="true"></app-copy-id>
+            } @else {
+              None
+            }
+          </dd>
+          @if (payment.paidAt) {
+            <dt>Paid</dt>
+            <dd>{{ payment.paidAt | date: 'd MMM y, HH:mm' }}</dd>
+          }
+          @if (payment.releasedAt) {
+            <dt>Released</dt>
+            <dd>{{ payment.releasedAt | date: 'd MMM y, HH:mm' }}</dd>
+          }
+          @if (payment.refundedAt) {
+            <dt>Refunded</dt>
+            <dd>{{ payment.refundedAt | date: 'd MMM y, HH:mm' }}</dd>
+          }
+        </dl>
+      } @else {
+        <p class="muted">The customer has not started paying.</p>
+      }
+    </section>
+
+    <section class="panel">
+      <h3>Key dates</h3>
+      <dl class="facts">
+        @if (order.paidAt) { <dt>Paid</dt><dd>{{ order.paidAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.acceptedAt) { <dt>Accepted</dt><dd>{{ order.acceptedAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.readyAt) { <dt>Ready</dt><dd>{{ order.readyAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.pickedUpAt) { <dt>Picked up</dt><dd>{{ order.pickedUpAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.deliveredAt) { <dt>Delivered</dt><dd>{{ order.deliveredAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.autoConfirmDeadline && order.status === 'DELIVERED') {
+          <dt>Auto-confirms</dt><dd>{{ order.autoConfirmDeadline | date: 'd MMM y, HH:mm' }}</dd>
+        }
+        @if (order.confirmedAt) { <dt>Confirmed</dt><dd>{{ order.confirmedAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.returnRequestedAt) { <dt>Return asked</dt><dd>{{ order.returnRequestedAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.returnedAt) { <dt>Returned</dt><dd>{{ order.returnedAt | date: 'd MMM y, HH:mm' }}</dd> }
+        @if (order.cancelledAt) { <dt>Cancelled</dt><dd>{{ order.cancelledAt | date: 'd MMM y, HH:mm' }}</dd> }
+        <dt>Last update</dt>
+        <dd>{{ order.updatedAt | date: 'd MMM y, HH:mm' }}</dd>
+      </dl>
+    </section>
+
+    @if (order.returnRequest; as request) {
+      <section class="panel">
+        <h3>Return request</h3>
+        <dl class="facts">
+          <dt>Status</dt>
+          <dd><app-status-chip [status]="request.status" kind="return"></app-status-chip></dd>
+          <dt>Reason</dt>
+          <dd class="pre">{{ request.reason }}</dd>
+          <dt>Requested</dt>
+          <dd>{{ request.requestedAt | date: 'd MMM y, HH:mm' }}</dd>
+          @if (request.adminNotes) {
+            <dt>Admin notes</dt>
+            <dd class="pre">{{ request.adminNotes }}</dd>
+          }
+          @if (request.courierFee !== null) {
+            <dt>Courier fee</dt>
+            <dd>{{ request.courierFee | naira }}</dd>
+          }
+          @if (request.resolvedAt) {
+            <dt>Resolved</dt>
+            <dd>{{ request.resolvedAt | date: 'd MMM y, HH:mm' }}</dd>
+          }
+        </dl>
+        <a mat-stroked-button class="panel-link" routerLink="/returns" [queryParams]="{ status: request.status }">Open in Returns</a>
+      </section>
+    }
+
+    <section class="panel">
+      <h3>Measurements</h3>
+      @if (measurements.length) {
+        <dl class="facts">
+          @for (fact of measurements; track $index) {
+            <dt>{{ fact.label }}</dt>
+            <dd>{{ fact.value }}</dd>
+          }
+        </dl>
+      } @else {
+        <p class="muted">No measurements were attached when the order was placed.</p>
+      }
+    </section>
+
+    @if (order.ratings.length) {
+      <section class="panel">
+        <h3>Ratings</h3>
+        @for (rating of order.ratings; track rating.raterId) {
+          <p class="rating">
+            <strong>{{ rating.score }}/5</strong>
+            from the {{ rating.raterId === order.customerId ? 'customer' : 'designer' }}
+            @if (rating.comment) {
+              <span class="muted">: "{{ rating.comment }}"</span>
+            }
+          </p>
+        }
+      </section>
+    }
+  </div>
+
+  <section class="panel timeline-panel">
+    <h3>Status history</h3>
+    <ol class="timeline">
+      @for (entry of order.statusHistory; track entry.id) {
+        <li>
+          <div class="when">{{ entry.createdAt | date: 'd MMM y, HH:mm' }}</div>
+          <div>
+            <app-status-chip [status]="entry.toStatus"></app-status-chip>
+            @if (entry.fromStatus) {
+              <span class="muted small"> from {{ entry.fromStatus | enumLabel | lowercase }}</span>
+            }
+            @if (actor(entry)) {
+              <span class="muted small"> · {{ actor(entry) }}</span>
+            }
+            @if (entry.note) {
+              <p class="note">{{ entry.note }}</p>
+            }
+          </div>
+        </li>
+      } @empty {
+        <li class="muted">No status changes recorded.</li>
+      }
+    </ol>
+  </section>
+}

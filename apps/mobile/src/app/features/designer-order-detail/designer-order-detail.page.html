@@ -1,95 +1,206 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Order</ion-title>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/incoming"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ order?.orderNumber || 'Order' }}</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading order...</ion-card-content>
-  </ion-card>
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  @if (isLoading && !order) {
+    <app-list-skeleton [rows]="4" [thumbnail]="true"></app-list-skeleton>
+  } @else if (errorMessage && !order) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  }
 
-  <ng-container *ngIf="order">
+  @if (order; as order) {
     <ion-card>
-      <ion-card-header>
-        <ion-card-title>{{ order.orderNumber }}</ion-card-title>
-        <ion-card-subtitle>{{ order.status }}</ion-card-subtitle>
-      </ion-card-header>
-      <ion-card-content>
-        <p>{{ order.design?.title }}</p>
-        <p>
-          Total: {{ order.currency }}
-          {{ order.totalPrice | number: '1.0-0' }}
-        </p>
-        <p>Placed {{ order.createdAt | date: 'medium' }}</p>
+      <ion-card-content class="summary">
+        @if (image) {
+          <img class="thumb summary-image" [src]="image" [alt]="order.design.title" />
+        }
+        <div>
+          <h2>{{ order.design.title }}</h2>
+          <p class="muted">Placed {{ order.createdAt | date: 'd MMM y, h:mm a' }}</p>
+          <app-status-pill [status]="order.status" kind="designer-order"></app-status-pill>
+        </div>
       </ion-card-content>
     </ion-card>
 
-    <ion-card *ngIf="order.customer">
+    @switch (order.status) {
+      @case ('PAID') {
+        <div class="banner">
+          <p>
+            <strong>New order.</strong> The customer has paid
+            {{ order.totalPrice | money: order.currency }} into escrow. Accept it
+            if you can make it, or decline and they are refunded in full.
+          </p>
+          <div class="page-actions">
+            <ion-button class="primary" [disabled]="isSubmitting" (click)="accept()">Accept order</ion-button>
+            <ion-button color="danger" fill="outline" [disabled]="isSubmitting" (click)="reject()">Decline</ion-button>
+          </div>
+        </div>
+      }
+      @case ('ACCEPTED') {
+        <div class="banner info">
+          <p>Accepted. Start work when you begin cutting, so the customer can follow along.</p>
+          <ion-button class="primary" [disabled]="isSubmitting" (click)="start()">Start work</ion-button>
+        </div>
+      }
+      @case ('IN_PROGRESS') {
+        <div class="banner info">
+          <p>When the piece is finished and packed, mark it ready and Steeze sends a courier.</p>
+          <ion-button class="primary" [disabled]="isSubmitting" (click)="markReady()">Mark ready for pickup</ion-button>
+        </div>
+      }
+      @case ('READY_FOR_PICKUP') {
+        <div class="banner info">
+          <p>
+            A courier will collect it from
+            {{ order.designer.shopAddress || 'your shop' }}{{ order.designer.shopCity ? ', ' + order.designer.shopCity : '' }}.
+          </p>
+        </div>
+      }
+    }
+
+    @if (canRate) {
+      <div class="banner info">
+        <p>The order is complete. Rate the customer?</p>
+        <ion-button [routerLink]="['/orders', order.id, 'rate']">Rate customer</ion-button>
+      </div>
+    }
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>What to make</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <dl class="amount-rows">
+          <div>
+            <dt>Size</dt>
+            <dd>{{ order.sizeLabel || 'Custom, from measurements' }}</dd>
+          </div>
+          <div>
+            <dt>Fabric</dt>
+            <dd>
+              @if (order.fabricSelection?.fabricOption; as fabric) {
+                @if (fabric.colorHex) {
+                  <span class="swatch" [style.background]="fabric.colorHex"></span>
+                }
+                {{ fabric.name }}{{ fabric.color ? ', ' + fabric.color : '' }}
+              } @else {
+                Your standard fabric
+              }
+            </dd>
+          </div>
+          @for (selection of order.addOnSelections; track selection.addOn.id) {
+            <div>
+              <dt>Add-on</dt>
+              <dd>{{ selection.addOn.name }}</dd>
+            </div>
+          }
+        </dl>
+        <h3 class="sub-heading">Special instructions</h3>
+        <p class="instructions">{{ order.specialInstructions || 'None given.' }}</p>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Measurements</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        @for (section of measurements; track section.title) {
+          <h3 class="sub-heading">{{ section.title }}</h3>
+          <dl class="amount-rows">
+            @for (row of section.rows; track row.label) {
+              <div>
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </div>
+            }
+          </dl>
+        } @empty {
+          <p>
+            No measurements came with this order. Contact the customer before
+            you cut.
+          </p>
+        }
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
       <ion-card-header>
         <ion-card-title>Customer</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <p>{{ order.customer.firstName }} {{ order.customer.lastName }}</p>
-        <p *ngIf="order.customer.phone">{{ order.customer.phone }}</p>
+        <p><strong>{{ order.customer.firstName }} {{ order.customer.lastName }}</strong></p>
+        @if (order.customer.phone) {
+          <p><a [href]="'tel:' + order.customer.phone">{{ order.customer.phone }}</a></p>
+        }
+        @if (order.deliveryAddress; as address) {
+          <p class="muted">
+            Delivers to {{ address.street }}, {{ address.city }}, {{ address.state }}
+          </p>
+        }
       </ion-card-content>
     </ion-card>
 
-    <ion-card *ngIf="order.deliveryAddress">
+    <ion-card>
       <ion-card-header>
-        <ion-card-title>Deliver to</ion-card-title>
+        <ion-card-title>Money</ion-card-title>
       </ion-card-header>
       <ion-card-content>
-        <p>
-          {{ order.deliveryAddress.street }},
-          {{ order.deliveryAddress.city }},
-          {{ order.deliveryAddress.state }}
-        </p>
+        <dl class="amount-rows">
+          <div>
+            <dt>Customer pays</dt>
+            <dd>{{ order.totalPrice | money: order.currency }}</dd>
+          </div>
+          <div>
+            <dt>Steeze commission</dt>
+            <dd>-{{ order.platformCommission | money: order.currency }}</dd>
+          </div>
+          @if (+order.deliveryFee) {
+            <div>
+              <dt>Delivery (pays the courier)</dt>
+              <dd>-{{ order.deliveryFee | money: order.currency }}</dd>
+            </div>
+          }
+          <div class="total">
+            <dt>You receive</dt>
+            <dd>{{ payout | money: order.currency }}</dd>
+          </div>
+        </dl>
+        <p class="note">Released to your balance once the customer confirms delivery.</p>
       </ion-card-content>
     </ion-card>
 
-    <div class="actions">
-      <ion-button
-        *ngIf="canAccept"
-        class="primary"
-        expand="block"
-        [disabled]="isSubmitting"
-        (click)="accept()"
-      >
-        Accept order
-      </ion-button>
-      <ion-button
-        *ngIf="canAccept"
-        color="danger"
-        fill="outline"
-        expand="block"
-        [disabled]="isSubmitting"
-        (click)="reject()"
-      >
-        Reject order
-      </ion-button>
-      <ion-button
-        *ngIf="canStart"
-        class="primary"
-        expand="block"
-        [disabled]="isSubmitting"
-        (click)="start()"
-      >
-        Start work
-      </ion-button>
-      <ion-button
-        *ngIf="canMarkReady"
-        class="primary"
-        expand="block"
-        [disabled]="isSubmitting"
-        (click)="markReady()"
-      >
-        Mark ready for pickup
-      </ion-button>
-    </div>
-  </ng-container>
+    @if (order.statusHistory.length) {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Progress</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <ol class="timeline">
+            @for (entry of order.statusHistory; track $index) {
+              <li>
+                <p class="timeline__title">{{ entry.toStatus | statusLabel: 'designer-order' }}</p>
+                <p class="timeline__meta">
+                  {{ entry.createdAt | date: 'd MMM y, h:mm a' }}
+                  @if (entry.note) {
+                    <br />{{ entry.note }}
+                  }
+                </p>
+              </li>
+            }
+          </ol>
+        </ion-card-content>
+      </ion-card>
+    }
+  }
 </ion-content>

@@ -1,11 +1,19 @@
 import { Routes } from '@angular/router';
 import { TabsPage } from './tabs/tabs.page';
-import { authGuard } from './core/guards/auth.guard';
+import {
+  authGuard,
+  customerOrderGuard,
+  entryGuard,
+  guestGuard
+} from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
+
+const designerOnly = [authGuard, roleGuard('DESIGNER')];
 
 export const routes: Routes = [
   {
     path: 'auth',
+    canActivate: [guestGuard],
     children: [
       {
         path: 'login',
@@ -56,10 +64,28 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/profile/profile.page').then((m) => m.ProfilePage)
       },
+      // A designer's tabs: their dashboard and the orders placed with them.
+      {
+        path: 'dashboard',
+        canActivate: [roleGuard('DESIGNER')],
+        loadComponent: () =>
+          import('./features/designer-dashboard/designer-dashboard.page').then(
+            (m) => m.DesignerDashboardPage
+          )
+      },
+      {
+        path: 'incoming',
+        canActivate: [roleGuard('DESIGNER')],
+        loadComponent: () =>
+          import('./features/designer-orders/designer-orders.page').then(
+            (m) => m.DesignerOrdersPage
+          )
+      },
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'home'
+        canActivate: [entryGuard],
+        children: []
       }
     ]
   },
@@ -81,7 +107,7 @@ export const routes: Routes = [
   },
   {
     path: 'orders/:id',
-    canActivate: [authGuard],
+    canActivate: [authGuard, customerOrderGuard],
     loadComponent: () =>
       import('./features/order-detail/order-detail.page').then(
         (m) => m.OrderDetailPage
@@ -110,7 +136,7 @@ export const routes: Routes = [
       import('./features/payment/payment.page').then((m) => m.PaymentPage)
   },
   {
-    // Where Paystack returns the customer after checkout.
+    // The web build lands here when Paystack redirects back.
     path: 'payment/callback',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -147,6 +173,14 @@ export const routes: Routes = [
       import('./features/wallet/wallet.page').then((m) => m.WalletPage)
   },
   {
+    path: 'wallet/bank-account',
+    canActivate: designerOnly,
+    loadComponent: () =>
+      import('./features/bank-account/bank-account.page').then(
+        (m) => m.BankAccountPage
+      )
+  },
+  {
     path: 'ratings',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -168,15 +202,20 @@ export const routes: Routes = [
   },
   {
     path: 'designer/dashboard',
-    canActivate: [authGuard, roleGuard('DESIGNER')],
+    pathMatch: 'full',
+    redirectTo: 'tabs/dashboard'
+  },
+  {
+    path: 'designer/shop',
+    canActivate: designerOnly,
     loadComponent: () =>
-      import('./features/designer-dashboard/designer-dashboard.page').then(
-        (m) => m.DesignerDashboardPage
+      import('./features/designer-shop/designer-shop.page').then(
+        (m) => m.DesignerShopPage
       )
   },
   {
     path: 'designer/designs',
-    canActivate: [authGuard, roleGuard('DESIGNER')],
+    canActivate: designerOnly,
     loadComponent: () =>
       import('./features/manage-designs/manage-designs.page').then(
         (m) => m.ManageDesignsPage
@@ -184,7 +223,7 @@ export const routes: Routes = [
   },
   {
     path: 'designer/designs/new',
-    canActivate: [authGuard, roleGuard('DESIGNER')],
+    canActivate: designerOnly,
     loadComponent: () =>
       import('./features/design-editor/design-editor.page').then(
         (m) => m.DesignEditorPage
@@ -192,7 +231,7 @@ export const routes: Routes = [
   },
   {
     path: 'designer/designs/:id/edit',
-    canActivate: [authGuard, roleGuard('DESIGNER')],
+    canActivate: designerOnly,
     loadComponent: () =>
       import('./features/design-editor/design-editor.page').then(
         (m) => m.DesignEditorPage
@@ -200,24 +239,23 @@ export const routes: Routes = [
   },
   {
     path: 'designer/orders',
-    canActivate: [authGuard, roleGuard('DESIGNER')],
-    loadComponent: () =>
-      import('./features/designer-orders/designer-orders.page').then(
-        (m) => m.DesignerOrdersPage
-      )
+    pathMatch: 'full',
+    redirectTo: 'tabs/incoming'
   },
   {
     path: 'designer/orders/:id',
-    canActivate: [authGuard, roleGuard('DESIGNER')],
+    canActivate: designerOnly,
     loadComponent: () =>
       import('./features/designer-order-detail/designer-order-detail.page').then(
         (m) => m.DesignerOrderDetailPage
       )
   },
   {
+    // Cold start: straight to the app with a stored session, else login.
     path: '',
     pathMatch: 'full',
-    redirectTo: 'auth/login'
+    canActivate: [entryGuard],
+    children: []
   },
   {
     path: '**',

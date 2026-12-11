@@ -1,53 +1,141 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Profile settings</ion-title>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profile"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Account settings</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your profile...</ion-card-content>
-  </ion-card>
+<ion-content>
+  @if (isLoading && !profile) {
+    <app-list-skeleton [rows]="4"></app-list-skeleton>
+  } @else if (errorMessage && !profile) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  }
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  @if (profile; as profile) {
+    @if (!profile.isEmailVerified) {
+      <div class="banner">
+        <p>Your email, {{ profile.email }}, is not verified yet. Check your inbox for the link.</p>
+        <ion-button size="small" [disabled]="isResending" (click)="resendVerification()">
+          {{ isResending ? 'Sending...' : 'Resend verification email' }}
+        </ion-button>
+      </div>
+    }
 
-  <ion-card *ngIf="profile">
-    <ion-card-header>
-      <ion-card-title>Account</ion-card-title>
-      <ion-card-subtitle>{{ profile.email }}</ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-item *ngIf="!profile.isEmailVerified" lines="none">
-        <ion-label class="ion-text-wrap">
-          <p>
-            Your email is not verified yet. Check your inbox for the
-            confirmation link.
-          </p>
-        </ion-label>
-      </ion-item>
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Profile photo</ion-card-title>
+      </ion-card-header>
+      <ion-card-content class="photo-row">
+        <span class="avatar-initial photo">
+          @if (profile.avatarUrl) {
+            <img [src]="profile.avatarUrl" alt="Your profile photo" />
+          } @else {
+            {{ initials }}
+          }
+        </span>
+        <div class="photo-actions">
+          <label class="upload-button" [class.disabled]="isUpdatingPhoto">
+            <input type="file" accept="image/jpeg,image/png,image/webp" [disabled]="isUpdatingPhoto" (change)="onPhotoSelected($event)" />
+            {{ isUpdatingPhoto ? 'Saving...' : profile.avatarUrl ? 'Change photo' : 'Add a photo' }}
+          </label>
+          @if (profile.avatarUrl) {
+            <ion-button fill="clear" color="danger" size="small" [disabled]="isUpdatingPhoto" (click)="removePhoto()">
+              Remove
+            </ion-button>
+          }
+        </div>
+      </ion-card-content>
+    </ion-card>
 
-      <ion-item>
-        <ion-label position="stacked">First name</ion-label>
-        <ion-input [(ngModel)]="firstName"></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Last name</ion-label>
-        <ion-input [(ngModel)]="lastName"></ion-input>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Phone</ion-label>
-        <ion-input [(ngModel)]="phone" type="tel"></ion-input>
-      </ion-item>
-      <ion-button
-        class="primary"
-        expand="block"
-        [disabled]="isSaving"
-        (click)="save()"
-      >
-        {{ isSaving ? 'Saving...' : 'Save changes' }}
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Your details</ion-card-title>
+        <ion-card-subtitle>{{ profile.email }}</ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="firstName" label="First name" labelPlacement="stacked" autocomplete="given-name"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="lastName" label="Last name" labelPlacement="stacked" autocomplete="family-name"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input
+            [(ngModel)]="phone"
+            type="tel"
+            label="Phone (optional)"
+            labelPlacement="stacked"
+            autocomplete="tel"
+            [clearInput]="true"
+            placeholder="Designers and couriers use it to reach you"
+          ></ion-input>
+        </ion-item>
+        <ion-button class="primary spaced" expand="block" [disabled]="isSaving || !canSaveProfile" (click)="saveProfile()">
+          {{ isSaving ? 'Saving...' : 'Save details' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>{{ hasPassword ? 'Change password' : 'Set a password' }}</ion-card-title>
+        <ion-card-subtitle>
+          @if (hasPassword) {
+            Changing it signs you out on your other devices.
+          } @else {
+            You sign in with Google. Add a password to sign in with your email too.
+          }
+        </ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        @if (hasPassword) {
+          <ion-item class="form-item">
+            <ion-input [(ngModel)]="currentPassword" type="password" label="Current password" labelPlacement="stacked" autocomplete="current-password"></ion-input>
+          </ion-item>
+        }
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="newPassword" type="password" label="New password" labelPlacement="stacked" autocomplete="new-password" helperText="At least 8 characters"></ion-input>
+        </ion-item>
+        <ion-item class="form-item">
+          <ion-input [(ngModel)]="confirmPassword" type="password" label="Repeat new password" labelPlacement="stacked" autocomplete="new-password"></ion-input>
+        </ion-item>
+        @if (passwordProblem) {
+          <p class="form-error">{{ passwordProblem }}</p>
+        }
+        <ion-button class="primary spaced" expand="block" [disabled]="isChangingPassword || !canChangePassword" (click)="changePassword()">
+          {{ isChangingPassword ? 'Saving...' : hasPassword ? 'Change password' : 'Set password' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Signed-in devices</ion-card-title>
+        <ion-card-subtitle>Lost a phone? Sign out of Steeze on every device, including this one.</ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-button expand="block" fill="outline" [disabled]="isSigningOutEverywhere" (click)="signOutEverywhere()">
+          {{ isSigningOutEverywhere ? 'Signing out...' : 'Sign out everywhere' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card class="danger-card">
+      <ion-card-header>
+        <ion-card-title>Delete account</ion-card-title>
+        <ion-card-subtitle>
+          Erases your personal details. Orders stay on record without them.
+          Finish open orders{{ isDesigner ? ' and withdraw your balance' : '' }} first.
+        </ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-button expand="block" color="danger" fill="outline" [disabled]="isDeleting" (click)="deleteAccount()">
+          {{ isDeleting ? 'Deleting...' : 'Delete my account' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
 </ion-content>

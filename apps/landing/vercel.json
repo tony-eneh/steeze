@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "^/orders/[^/]+/?$", "dest": "/orders/index.html" },
+    { "src": "^/.*$", "status": 404, "dest": "/404/index.html" }
+  ]
+}

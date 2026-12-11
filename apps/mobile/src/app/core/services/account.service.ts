@@ -22,10 +22,22 @@ export class AccountService {
     );
   }
 
+  /** An empty phone string clears the number. */
   updateProfile(payload: UpdateProfilePayload) {
     return this.http.patch<ApiResponse<UserProfile>>(
       `${this.apiConfig.baseUrl}/users/me`,
       payload
+    );
+  }
+
+  /**
+   * Sets the profile photo to an image uploaded with MediaService (folder
+   * "avatars"), or removes it with null.
+   */
+  updateAvatar(avatarUrl: string | null) {
+    return this.http.patch<ApiResponse<{ id: string; avatarUrl: string | null }>>(
+      `${this.apiConfig.baseUrl}/users/me/avatar`,
+      { avatarUrl }
     );
   }
 
@@ -49,6 +61,7 @@ export class AccountService {
     );
   }
 
+  /** An address an order used is archived rather than deleted. */
   deleteAddress(id: string) {
     return this.http.delete<ApiResponse<null>>(
       `${this.apiConfig.baseUrl}/users/me/addresses/${id}`

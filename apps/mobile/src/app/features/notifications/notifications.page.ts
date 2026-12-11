@@ -1,80 +1,122 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import {
-  IonBadge,
+  InfiniteScrollCustomEvent,
+  IonBackButton,
   IonButton,
   IonButtons,
-  IonCard,
-  IonCardContent,
   IonContent,
   IonHeader,
+  IonIcon,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
   IonItem,
   IonLabel,
   IonList,
-  IonNote,
+  IonRefresher,
+  IonRefresherContent,
   IonTitle,
-  IonToolbar
+  IonToolbar,
+  RefresherCustomEvent
 } from '@ionic/angular/standalone';
-import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { NotificationsService } from '../../core/services/notifications.service';
 import { AppNotification } from '../../core/models/engagement.models';
+import { notificationTarget } from '../../core/utils/notification-links';
+import { readApiError } from '../../core/services/api-error';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+
+const PAGE_SIZE = 20;
+
+const TYPE_ICONS: Record<string, string> = {
+  ORDER_UPDATE: 'receipt-outline',
+  PAYMENT_UPDATE: 'card-outline',
+  RATING_RECEIVED: 'star-outline',
+  RETURN_UPDATE: 'return-down-back-outline',
+  SYSTEM: 'notifications-outline'
+};
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
   imports: [
-    IonBadge,
+    IonBackButton,
     IonButton,
     IonButtons,
-    IonCard,
-    IonCardContent,
     IonContent,
     IonHeader,
+    IonIcon,
+    IonInfiniteScroll,
+    IonInfiniteScrollContent,
     IonItem,
     IonLabel,
     IonList,
-    IonNote,
+    IonRefresher,
+    IonRefresherContent,
     IonTitle,
     IonToolbar,
-    NgFor,
-    NgIf,
     DatePipe,
-    EmptyStateComponent
+    EmptyStateComponent,
+    ErrorStateComponent,
+    ListSkeletonComponent
   ],
   templateUrl: './notifications.page.html',
   styleUrl: './notifications.page.scss'
 })
-export class NotificationsPage implements OnInit {
+export class NotificationsPage {
+  readonly unreadCount = this.notificationsService.unreadCount;
+
   notifications: AppNotification[] = [];
-  unreadCount = 0;
+  page = 1;
+  hasMore = false;
   isLoading = true;
   errorMessage = '';
+
+  private request?: Subscription;
 
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly router: Router
   ) {}
 
-  ngOnInit(): void {
-    this.load();
+  ionViewWillEnter(): void {
+    this.reload();
   }
 
-  /** Marks the notification read, then jumps to whatever it is about. */
+  iconFor(type: string): string {
+    return TYPE_ICONS[type] ?? 'notifications-outline';
+  }
+
+  refresh(event: RefresherCustomEvent): void {
+    this.reload(() => void event.target.complete());
+  }
+
+  reload(done?: () => void): void {
+    this.page = 1;
+    this.fetch(false, done);
+    this.notificationsService.refreshUnreadCount();
+  }
+
+  loadMore(event: InfiniteScrollCustomEvent): void {
+    this.page += 1;
+    this.fetch(true, () => void event.target.complete());
+  }
+
+  /** Marks the notification read, then opens what it is about. */
   open(notification: AppNotification): void {
     if (!notification.isRead) {
+      notification.isRead = true;
       this.notificationsService.markAsRead(notification.id).subscribe({
-        next: () => {
-          notification.isRead = true;
-          this.unreadCount = Math.max(0, this.unreadCount - 1);
-        }
+        error: () => (notification.isRead = false)
       });
     }
 
-    const orderId = notification.data?.['orderId'];
-
-    if (typeof orderId === 'string' && orderId.length > 0) {
-      void this.router.navigate(['/orders', orderId]);
+    const target = notificationTarget(notification.data);
+    if (target) {
+      void this.router.navigate(target);
     }
   }
 
@@ -85,26 +127,30 @@ export class NotificationsPage implements OnInit {
           ...item,
           isRead: true
         }));
-        this.unreadCount = 0;
       }
     });
   }
 
-  private load(): void {
+  private fetch(append: boolean, done?: () => void): void {
+    this.request?.unsubscribe();
     this.isLoading = true;
+    this.errorMessage = '';
 
-    this.notificationsService.list({ limit: 50 }).subscribe({
-      next: (response) => {
-        this.notifications = response.data?.data ?? [];
-        this.unreadCount = this.notifications.filter(
-          (item) => !item.isRead
-        ).length;
-        this.isLoading = false;
-      },
-      error: () => {
-        this.errorMessage = 'Unable to load notifications.';
-        this.isLoading = false;
-      }
-    });
+    this.request = this.notificationsService
+      .list({ page: this.page, limit: PAGE_SIZE })
+      .subscribe({
+        next: ({ data: result }) => {
+          const items = result?.data ?? [];
+          this.notifications = append ? [...this.notifications, ...items] : items;
+          this.hasMore = !!result && result.meta.page < result.meta.totalPages;
+          this.isLoading = false;
+          done?.();
+        },
+        error: (error) => {
+          this.errorMessage = readApiError(error, 'Unable to load notifications.');
+          this.isLoading = false;
+          done?.();
+        }
+      });
   }
 }

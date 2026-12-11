@@ -1,52 +1,57 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import {
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardSubtitle,
-  IonCardTitle,
+  IonBackButton,
+  IonButtons,
   IonContent,
   IonHeader,
   IonItem,
   IonLabel,
   IonList,
-  IonNote,
+  IonRefresher,
+  IonRefresherContent,
   IonTitle,
-  IonToolbar
+  IonToolbar,
+  RefresherCustomEvent
 } from '@ionic/angular/standalone';
-import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RatingsService } from '../../core/services/ratings.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Rating } from '../../core/models/engagement.models';
+import { readApiError } from '../../core/services/api-error';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
 
+/** Ratings the signed-in user has received. */
 @Component({
   selector: 'app-ratings',
   standalone: true,
   imports: [
-    IonCard,
-    IonCardContent,
-    IonCardHeader,
-    IonCardSubtitle,
-    IonCardTitle,
+    IonBackButton,
+    IonButtons,
     IonContent,
     IonHeader,
     IonItem,
     IonLabel,
     IonList,
-    IonNote,
+    IonRefresher,
+    IonRefresherContent,
     IonTitle,
     IonToolbar,
-    NgFor,
-    NgIf,
     DatePipe,
-    EmptyStateComponent
+    DecimalPipe,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    ListSkeletonComponent,
+    StarRatingComponent
   ],
   templateUrl: './ratings.page.html',
   styleUrl: './ratings.page.scss'
 })
-export class RatingsPage implements OnInit {
+export class RatingsPage {
   ratings: Rating[] = [];
+  total = 0;
   isLoading = true;
   errorMessage = '';
 
@@ -55,37 +60,44 @@ export class RatingsPage implements OnInit {
     private readonly authService: AuthService
   ) {}
 
-  ngOnInit(): void {
-    const userId = this.authService.user()?.id;
+  ionViewWillEnter(): void {
+    this.load();
+  }
 
+  get average(): number {
+    if (!this.ratings.length) {
+      return 0;
+    }
+    const sum = this.ratings.reduce((total, rating) => total + rating.score, 0);
+    return Math.round((sum / this.ratings.length) * 10) / 10;
+  }
+
+  refresh(event: RefresherCustomEvent): void {
+    this.load(() => void event.target.complete());
+  }
+
+  load(done?: () => void): void {
+    const userId = this.authService.user()?.id;
     if (!userId) {
-      this.errorMessage = 'Sign in to see your ratings.';
       this.isLoading = false;
+      done?.();
       return;
     }
 
-    this.ratingsService.listForUser(userId).subscribe({
-      next: (response) => {
-        this.ratings = response.data ?? [];
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.ratingsService.listForUser(userId, { limit: 50 }).subscribe({
+      next: ({ data, meta }) => {
+        this.ratings = data ?? [];
+        this.total = meta?.total ?? this.ratings.length;
         this.isLoading = false;
+        done?.();
       },
-      error: () => {
-        this.errorMessage = 'Unable to load your ratings.';
+      error: (error) => {
+        this.errorMessage = readApiError(error, 'Unable to load your ratings.');
         this.isLoading = false;
+        done?.();
       }
     });
-  }
-
-  get average(): number | null {
-    if (!this.ratings.length) {
-      return null;
-    }
-
-    const total = this.ratings.reduce((sum, rating) => sum + rating.score, 0);
-    return Math.round((total / this.ratings.length) * 10) / 10;
-  }
-
-  stars(score: number): string {
-    return '★'.repeat(score) + '☆'.repeat(Math.max(0, 5 - score));
   }
 }

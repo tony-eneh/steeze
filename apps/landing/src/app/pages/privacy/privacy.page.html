@@ -6,104 +6,181 @@
       What Steeze collects, why we collect it, who we share it with, and what
       you can ask us to do about it.
     </p>
-    <p class="mt-4 text-sm text-ink-500">Last updated: 12 August 2026</p>
+    <p class="mt-4 text-sm text-ink-500">Last updated: 3 December 2026</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container-site prose-legal">
-    <h2>1. Data we collect</h2>
+    <h2>1. Who we are</h2>
     <p>
-      <strong>Account data:</strong> name, email address, phone number,
-      password (stored only as a hash), and your role on the platform. Designer
-      accounts also include a business name, shop address and portfolio content.
-    </p>
-    <p>
-      <strong>Order data:</strong> the designs you order, fabric and add-on
-      choices, delivery addresses, order status history and the measurements
-      linked to your order.
-    </p>
-    <p>
-      <strong>Payment data:</strong> card details are entered with our payment
-      provider and are never stored on Steeze servers. We keep the transaction
-      reference, amount, currency and status.
-    </p>
-    <p>
-      <strong>Device data:</strong> if you enable push notifications, the device
-      token needed to deliver them.
-    </p>
-    <p>
-      <strong>Technical data:</strong> IP address and request metadata from
-      server logs, used to keep the service secure and available.
+      Steeze is a marketplace for made-to-measure clothing, made up of the
+      Steeze Android app and this website. It is operated by
+      {{ operator }} ("we", "us"). This policy covers both the app and the
+      website, and it is the privacy policy for the Steeze app. You can reach
+      us about anything in it at
+      <a [href]="'mailto:' + supportEmail">{{ supportEmail }}</a>.
     </p>
 
-    <h2>2. Why we use it</h2>
+    <h2>2. Data we collect</h2>
     <p>
-      To create and secure your account, to process orders and payments, to
-      arrange courier collection and delivery, to notify you about order and
-      payment events, to administer returns and disputes, to calculate ratings
-      and earnings, and to prevent fraud and abuse. We do not sell your personal
-      data.
+      <strong>Account data:</strong> your name, email address, phone number,
+      profile photo, password (stored only as a hash) and whether you use Steeze
+      as a customer or a designer.
+    </p>
+    <p>
+      <strong>Google sign-in:</strong> if you sign in with Google, Google shares
+      your name, email address, profile photo and Google account ID with us. We
+      use them to create and sign in to your account. We never see your Google
+      password and we do not access anything else in your Google account.
+    </p>
+    <p>
+      <strong>Designer data:</strong> business name, shop address, city and
+      state, an optional map location, bio, banner image, the designs and photos
+      you publish, and the bank account you choose for payouts (bank, account
+      number and account name, which we check with Paystack).
+    </p>
+    <p>
+      <strong>Measurements:</strong> when you link your Open Tailor account, we
+      read your body measurements from Open Tailor. If the Open Tailor email is
+      not the one on your Steeze account, we first send a code to it to confirm
+      it is yours. A copy of your measurements is attached to each order you
+      place.
+    </p>
+    <p>
+      <strong>Order data:</strong> the designs you order, your fabric, add-on
+      and size choices, any instructions you add, delivery addresses, the
+      order's status history, returns, and the ratings and comments left after
+      an order.
+    </p>
+    <p>
+      <strong>Payment data:</strong> card and bank details are entered with
+      Paystack and never reach our servers. We keep the transaction reference,
+      amount, currency, status and any refund, and for designers, their
+      earnings, withdrawals and payouts.
+    </p>
+    <p>
+      <strong>Messages to us:</strong> your name, email address, topic and
+      message when you use the contact form or email support.
+    </p>
+    <p>
+      <strong>Device data:</strong> if you allow notifications, the device token
+      needed to send push notifications to your phone.
+    </p>
+    <p>
+      <strong>Technical data:</strong> IP address and request details in server
+      logs, used to keep the service secure and working.
     </p>
 
-    <h2>3. Who we share it with</h2>
+    <h2>3. Why we use it</h2>
     <p>
-      Only the parties needed to fulfil an order. The designer you order from
-      receives your first name, delivery details and the measurements needed to
-      make the garment. Couriers receive the collection and delivery addresses
-      and contact details. Our payment provider receives what it needs to take
-      payment. Our email and push providers receive what is needed to deliver
-      those messages. We also share data where the law requires it.
+      To create and secure your account, to take orders and payments, to issue
+      refunds and pay designers, to arrange courier collection and delivery, to
+      send you notifications and emails about your orders and account, to
+      handle returns and disputes, to calculate ratings and earnings, to answer
+      your messages, and to prevent fraud and abuse. We do not sell your
+      personal data, and we do not use it for advertising.
     </p>
 
-    <h2>4. How long we keep it</h2>
+    <h2>4. Who we share it with</h2>
+    <p>Only with the people and services needed to run Steeze:</p>
+    <ul>
+      <li>
+        <strong>The other side of your order.</strong> The designer you order
+        from sees your name, phone number, email address, delivery address,
+        measurements and any instructions. Customers who order from a designer
+        see the designer's business name, shop address and phone number.
+      </li>
+      <li>
+        <strong>Couriers</strong> receive the collection and delivery addresses
+        and contact details for the orders they carry.
+      </li>
+    </ul>
+    <p>And with these service providers, who process data for us:</p>
+    <ul>
+      @for (processor of processors; track processor.name) {
+        <li><strong>{{ processor.name }}:</strong> {{ processor.role }}</li>
+      }
+    </ul>
+    <p>
+      Some of these providers store or process data outside Nigeria, including
+      in the United States. We also share data where the law requires it.
+    </p>
+
+    <h2>5. How long we keep it</h2>
     <p>
       Account data is kept while your account is open. Order, payment and
-      transaction records are kept after that where we need them for accounting,
-      tax and dispute purposes. Password reset and email verification tokens are
-      short-lived and single-use. Device tokens are removed when you sign out or
-      when they stop being valid.
+      transaction records are kept after that for as long as we need them for
+      accounting, tax and dispute purposes. Messages to support stay in our
+      support inbox while we need them to help you. Password reset links expire
+      after 30 minutes and email confirmation links after 24 hours, and both
+      work only once. Device tokens are removed when you sign out, when they
+      stop working, or when you delete your account.
     </p>
 
-    <h2>5. Your rights</h2>
+    <h2>6. Deleting your account</h2>
+    <p>
+      You can delete your account in the app (Profile, Settings, Delete
+      account) or by emailing
+      <a [href]="'mailto:' + supportEmail">{{ supportEmail }}</a> from the
+      address on your account. We then erase your name, email address, phone
+      number, profile photo, password, Google and Open Tailor links, unused
+      saved addresses, notifications and device tokens, and for designers, the
+      bio, banner, map location and bank details.
+    </p>
+    <p>
+      Orders and payments you took part in are kept, no longer linked to your
+      name, email address or phone number, because the other party and our
+      accounts still need them. The delivery address and measurements recorded
+      on those orders stay with them. The
+      <a routerLink="/delete-account">account deletion page</a> has the details.
+    </p>
+
+    <h2>7. Your rights</h2>
     <p>
       You can ask us for a copy of your personal data, ask us to correct it, ask
-      us to delete it, or object to specific processing. Some data must be
-      retained for legal and accounting reasons even after account closure.
-      Write to <a href="mailto:privacy@steeze.com">privacy&#64;steeze.com</a> and
-      we will respond within one month.
+      us to delete it, or object to specific processing. You can turn off push
+      notifications at any time in your phone's settings. Some data must be kept for
+      legal and accounting reasons even after your account is deleted. Write to
+      <a [href]="'mailto:' + supportEmail">{{ supportEmail }}</a> and we will
+      respond within one month. You may also have the right to complain to your
+      data protection authority.
     </p>
 
-    <h2>6. Security</h2>
+    <h2>8. Security</h2>
     <p>
       Traffic is encrypted in transit. Passwords are hashed, and password reset
       and verification tokens are stored only as hashes so a database copy does
-      not yield usable links. Access to production data is limited to staff who
+      not yield usable links. Changing or resetting your password signs out
+      every other device. Access to production data is limited to people who
       need it.
     </p>
 
-    <h2>7. Cookies and local storage</h2>
+    <h2>9. Cookies and local storage</h2>
     <p>
-      We use local storage to keep you signed in and to remember your device
-      registration. We do not use advertising cookies.
+      The app uses local storage on your phone to keep you signed in and to
+      remember your device for notifications. This website does not set
+      cookies and does not use analytics or advertising trackers. It loads its
+      fonts from Google Fonts, so your browser connects to Google's servers when
+      you open it.
     </p>
 
-    <h2>8. Children</h2>
+    <h2>10. Children</h2>
     <p>
       Steeze is not intended for anyone under 18, and we do not knowingly
       collect data from children.
     </p>
 
-    <h2>9. Changes to this policy</h2>
+    <h2>11. Changes to this policy</h2>
     <p>
       We will update this page when our practices change, and will notify you of
       material changes in the app or by email.
     </p>
 
-    <h2>10. Contact</h2>
+    <h2>12. Contact</h2>
     <p>
       Privacy questions and data requests:
-      <a href="mailto:privacy@steeze.com">privacy&#64;steeze.com</a>.
+      <a [href]="'mailto:' + supportEmail">{{ supportEmail }}</a>.
     </p>
 
     <p class="mt-10 text-sm text-ink-500">

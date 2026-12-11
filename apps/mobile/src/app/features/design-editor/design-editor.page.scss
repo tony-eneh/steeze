@@ -1,6 +1,68 @@
-ion-button.primary {
-  margin-top: 12px;
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
+.save {
+  margin-top: 16px;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+
+  figure {
+    position: relative;
+    margin: 0;
+  }
+
+  img {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    border-radius: 14px;
+    display: block;
+  }
+}
+
+.primary-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f2a93b;
+  color: #141b3d;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.upload-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #22306b;
+  color: #22306b;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.disabled {
+    opacity: 0.5;
+  }
+
+  input {
+    display: none;
+  }
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #eae1d2;
 }

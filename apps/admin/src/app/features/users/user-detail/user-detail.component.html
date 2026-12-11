@@ -1,0 +1,89 @@
+<a class="back-link" routerLink="/users"><mat-icon>arrow_back</mat-icon> Users</a>
+
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+} @else if (error && !user) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (user) {
+  <div class="page-header">
+    <div>
+      <h2>{{ user.firstName }} {{ user.lastName }}</h2>
+      <p class="muted header-chips">
+        <app-status-chip [status]="user.role" kind="generic"></app-status-chip>
+        <app-status-chip [status]="statusKey" kind="generic"></app-status-chip>
+        <app-copy-id [value]="user.id" label="User ID"></app-copy-id>
+      </p>
+    </div>
+    <div class="row-actions">
+      @if (user.designerProfile; as profile) {
+        <a mat-flat-button color="primary" [routerLink]="['/designers', profile.id]">Designer page</a>
+      }
+      <a mat-stroked-button routerLink="/ratings" [queryParams]="{ userId: user.id }">Ratings received</a>
+      @if (!user.deletedAt && !isMe) {
+        <button mat-stroked-button type="button" [color]="user.isActive ? 'warn' : 'primary'" [disabled]="busy" (click)="toggleActive()">
+          {{ user.isActive ? 'Deactivate account' : 'Reactivate account' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <section class="panel">
+      <h3>Account</h3>
+      <dl class="facts">
+        <dt>Name</dt>
+        <dd>{{ user.firstName }} {{ user.lastName }}</dd>
+        <dt>Email</dt>
+        <dd>
+          {{ user.email }}
+          <span class="muted small">({{ user.isEmailVerified ? 'verified' : 'not verified' }})</span>
+        </dd>
+        <dt>Phone</dt>
+        <dd>{{ user.phone || 'Not given' }}</dd>
+        @if (user.openTailorEmail) {
+          <dt>Open Tailor</dt>
+          <dd>{{ user.openTailorEmail }}</dd>
+        }
+        <dt>Joined</dt>
+        <dd>{{ user.createdAt | date: 'd MMM y, HH:mm' }}</dd>
+        @if (user.deletedAt) {
+          <dt>Deleted</dt>
+          <dd>{{ user.deletedAt | date: 'd MMM y, HH:mm' }}</dd>
+        }
+      </dl>
+    </section>
+
+    @if (user.designerProfile; as profile) {
+      <section class="panel">
+        <h3>Shop</h3>
+        <dl class="facts">
+          <dt>Business</dt>
+          <dd><a [routerLink]="['/designers', profile.id]">{{ profile.businessName }}</a></dd>
+          <dt>Location</dt>
+          <dd>{{ profile.shopCity }}, {{ profile.shopState }}</dd>
+          <dt>Verification</dt>
+          <dd><app-status-chip [status]="profile.isVerified ? 'VERIFIED' : 'UNVERIFIED'" kind="generic"></app-status-chip></dd>
+        </dl>
+        <p class="muted small">Designs, payout account, verification and orders received are on the designer page.</p>
+      </section>
+    }
+
+    <section class="panel">
+      <h3>Addresses</h3>
+      @for (address of user.addresses; track address.id) {
+        <p class="address">
+          @if (address.label) { <strong>{{ address.label }}</strong> }
+          @if (address.isDefault) { <span class="muted small">(default)</span> }
+          <br />{{ address.street }}<br />{{ address.city }}, {{ address.state }}, {{ address.country }}
+        </p>
+      } @empty {
+        <p class="muted">No saved addresses.</p>
+      }
+    </section>
+
+    <app-person-orders title="Orders placed" [customerId]="user.id"></app-person-orders>
+  </div>
+}

@@ -1,89 +1,129 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="isDesigner ? '/tabs/dashboard' : '/tabs/profile'"></ion-back-button>
+    </ion-buttons>
     <ion-title>Wallet</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your balance...</ion-card-content>
-  </ion-card>
+<ion-content>
+  @if (!isDesigner) {
+    <app-empty-state
+      icon="wallet-outline"
+      title="No balance to hold"
+      message="Steeze does not keep a customer balance. What you pay is held in escrow against the order and released to the designer only when you confirm delivery, or refunded if the order is declined or cancelled."
+    >
+      <ion-button routerLink="/tabs/orders">View my orders</ion-button>
+    </app-empty-state>
+  } @else {
+    <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+      <ion-refresher-content></ion-refresher-content>
+    </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+    @if (isLoading && !balance) {
+      <app-list-skeleton [rows]="3"></app-list-skeleton>
+    } @else if (errorMessage && !balance) {
+      <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+    }
 
-  <ion-card *ngIf="!isLoading && !isDesigner">
-    <ion-card-header>
-      <ion-card-title>No balance to hold</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p>
-        Steeze does not keep a customer balance. What you pay is held in escrow
-        against the specific order and released to the designer only when you
-        confirm delivery, or refunded if the order is rejected.
-      </p>
-      <ion-button expand="block" fill="outline" routerLink="/tabs/orders">
-        View my orders
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
+    @if (balance; as balance) {
+      <div class="balance-card">
+        <span>Available to withdraw</span>
+        <strong>{{ balance.availableBalance | money }}</strong>
+        @if (pendingEarnings) {
+          <small>{{ pendingEarnings | money }} more is in escrow on open orders.</small>
+        }
+        <ion-button color="secondary" [disabled]="!canWithdraw || isWithdrawing" (click)="withdraw()">
+          {{ isWithdrawing ? 'Requesting...' : 'Withdraw' }}
+        </ion-button>
+        @if (!account) {
+          <small>Add a bank account to withdraw.</small>
+        } @else if (balance.availableBalance < minimumWithdrawal) {
+          <small>You can withdraw from {{ minimumWithdrawal | money }}.</small>
+        }
+      </div>
 
-  <ng-container *ngIf="earnings">
-    <ion-card>
-      <ion-card-header>
-        <ion-card-title>Balance</ion-card-title>
-        <ion-card-subtitle>Designer earnings</ion-card-subtitle>
-      </ion-card-header>
-      <ion-card-content>
-        <div class="balance">
-          {{ earnings.availableBalance | number: '1.0-0' }}
-        </div>
-        <p class="note">
-          Payouts are arranged by Steeze. In-app withdrawal is not available
-          yet.
-        </p>
-      </ion-card-content>
-    </ion-card>
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Payout account</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          @if (account; as account) {
+            <p>
+              <strong>{{ account.accountName }}</strong><br />
+              {{ account.bankName }} · {{ account.accountNumberMasked }}
+            </p>
+            <ion-button fill="clear" routerLink="/wallet/bank-account">Change account</ion-button>
+          } @else {
+            <p>Withdrawals go to a Nigerian bank account in your or your business's name.</p>
+            <ion-button routerLink="/wallet/bank-account">Add bank account</ion-button>
+          }
+        </ion-card-content>
+      </ion-card>
 
-    <ion-card>
-      <ion-card-header>
-        <ion-card-title>Breakdown</ion-card-title>
-      </ion-card-header>
-      <ion-card-content>
-        <ion-list>
-          <ion-item>
-            <ion-label>Released from escrow</ion-label>
-            <ion-note slot="end">
-              {{ earnings.totalEarnings | number: '1.0-0' }}
-            </ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label>Still held in escrow</ion-label>
-            <ion-note slot="end">
-              {{ earnings.pendingEarnings | number: '1.0-0' }}
-            </ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label>Platform commission</ion-label>
-            <ion-note slot="end">
-              {{ earnings.totalCommission | number: '1.0-0' }}
-            </ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label>Return courier fees</ion-label>
-            <ion-note slot="end">
-              {{ earnings.totalReturnFees | number: '1.0-0' }}
-            </ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label>Net earnings</ion-label>
-            <ion-note slot="end">
-              {{ earnings.netEarnings | number: '1.0-0' }}
-            </ion-note>
-          </ion-item>
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Breakdown</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <dl class="amount-rows">
+            <div>
+              <dt>Earned (after commission)</dt>
+              <dd>{{ balance.totalEarnings | money }}</dd>
+            </div>
+            <div>
+              <dt>Commission paid to Steeze</dt>
+              <dd>{{ balance.totalCommission | money }}</dd>
+            </div>
+            @if (balance.totalReturnFees) {
+              <div>
+                <dt>Return courier fees</dt>
+                <dd>-{{ balance.totalReturnFees | money }}</dd>
+              </div>
+            }
+            @if (balance.pendingWithdrawals) {
+              <div>
+                <dt>Withdrawals in progress</dt>
+                <dd>-{{ balance.pendingWithdrawals | money }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Withdrawn so far</dt>
+              <dd>{{ balance.totalWithdrawn - balance.pendingWithdrawals | money }}</dd>
+            </div>
+            <div class="total">
+              <dt>Available</dt>
+              <dd>{{ balance.availableBalance | money }}</dd>
+            </div>
+          </dl>
+        </ion-card-content>
+      </ion-card>
+
+      <h2 class="section-title">Withdrawals</h2>
+      @if (!withdrawals.length) {
+        <p class="muted ion-padding-horizontal">No withdrawals yet.</p>
+      } @else {
+        <ion-list inset>
+          @for (item of withdrawals; track item.id) {
+            <ion-item>
+              <ion-label class="ion-text-wrap">
+                <h3>{{ item.amount | money: item.currency }}</h3>
+                <p>{{ item.bankName }} · {{ item.accountNumber }}</p>
+                <p>{{ item.createdAt | date: 'd MMM y' }}</p>
+                @if (item.failureReason || item.adminNotes) {
+                  <p>{{ item.failureReason || item.adminNotes }}</p>
+                }
+              </ion-label>
+              <app-status-pill slot="end" [status]="item.status" kind="withdrawal"></app-status-pill>
+            </ion-item>
+          }
         </ion-list>
-      </ion-card-content>
-    </ion-card>
-  </ng-container>
+      }
+
+      <ion-infinite-scroll [disabled]="!hasMore" (ionInfinite)="loadMore($event)">
+        <ion-infinite-scroll-content></ion-infinite-scroll-content>
+      </ion-infinite-scroll>
+    }
+  }
 </ion-content>

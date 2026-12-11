@@ -5,49 +5,98 @@
 </ion-header>
 
 <ion-content>
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Welcome back</ion-card-title>
-      <ion-card-subtitle>Customer account</ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      <p>Update your profile, measurements, and saved addresses.</p>
-      <button mat-flat-button color="primary" routerLink="/profile/settings">
-        Edit profile
-      </button>
-    </ion-card-content>
-  </ion-card>
+  <a class="identity" routerLink="/profile/settings" aria-label="Edit your profile">
+    <span class="avatar-initial large">
+      @if (user()?.avatarUrl) {
+        <img [src]="user()?.avatarUrl" alt="" />
+      } @else {
+        {{ initials }}
+      }
+    </span>
+    <div>
+      <h2>{{ user()?.firstName }} {{ user()?.lastName }}</h2>
+      <p class="muted">{{ user()?.email }}</p>
+      <p class="role">{{ roleLabel }}</p>
+    </div>
+  </a>
 
-  <ion-list>
-    <ion-item routerLink="/profile/settings">
-      <ion-label>Profile settings</ion-label>
+  @if (me()?.isEmailVerified === false) {
+    <div class="banner">
+      <p>
+        <strong>Verify your email.</strong> We sent a link to {{ me()?.email }}.
+        It keeps your account recoverable.
+      </p>
+      <ion-button size="small" [disabled]="isResending" (click)="resendVerification()">
+        {{ isResending ? 'Sending...' : 'Resend verification email' }}
+      </ion-button>
+    </div>
+  }
+
+  @if (isDesigner()) {
+    <ion-list inset>
+      <ion-list-header><ion-label>Your shop</ion-label></ion-list-header>
+      <ion-item button detail routerLink="/tabs/dashboard">
+        <ion-icon slot="start" name="grid-outline"></ion-icon>
+        <ion-label>Designer dashboard</ion-label>
+      </ion-item>
+      <ion-item button detail routerLink="/designer/designs">
+        <ion-icon slot="start" name="shirt-outline"></ion-icon>
+        <ion-label>My designs</ion-label>
+      </ion-item>
+      <ion-item button detail routerLink="/designer/shop">
+        <ion-icon slot="start" name="storefront-outline"></ion-icon>
+        <ion-label>Shop profile</ion-label>
+      </ion-item>
+      <ion-item button detail routerLink="/wallet">
+        <ion-icon slot="start" name="wallet-outline"></ion-icon>
+        <ion-label>Wallet and payouts</ion-label>
+      </ion-item>
+    </ion-list>
+  } @else {
+    <ion-list inset>
+      <ion-list-header><ion-label>Ordering</ion-label></ion-list-header>
+      <ion-item button detail routerLink="/measurements">
+        <ion-icon slot="start" name="resize-outline"></ion-icon>
+        <ion-label>Measurements</ion-label>
+      </ion-item>
+      <ion-item button detail routerLink="/addresses">
+        <ion-icon slot="start" name="location-outline"></ion-icon>
+        <ion-label>Delivery addresses</ion-label>
+      </ion-item>
+      <ion-item button detail routerLink="/wallet">
+        <ion-icon slot="start" name="wallet-outline"></ion-icon>
+        <ion-label>Payments and escrow</ion-label>
+      </ion-item>
+    </ion-list>
+  }
+
+  <ion-list inset>
+    <ion-item button detail routerLink="/notifications">
+      <ion-icon slot="start" name="notifications-outline"></ion-icon>
+      <ion-label>Notifications</ion-label>
+      @if (unreadCount() > 0) {
+        <ion-badge slot="end" color="secondary">{{ unreadCount() }}</ion-badge>
+      }
     </ion-item>
-    <ion-item routerLink="/addresses">
-      <ion-label>Addresses</ion-label>
-    </ion-item>
-    <ion-item routerLink="/measurements">
-      <ion-label>Measurements</ion-label>
-    </ion-item>
-    <ion-item routerLink="/wallet">
-      <ion-label>Wallet</ion-label>
-    </ion-item>
-    <ion-item routerLink="/ratings">
-      <ion-label>Ratings</ion-label>
-    </ion-item>
-    <ion-item routerLink="/returns">
+    <ion-item button detail routerLink="/returns">
+      <ion-icon slot="start" name="return-down-back-outline"></ion-icon>
       <ion-label>Returns</ion-label>
     </ion-item>
-    <ion-item routerLink="/notifications">
-      <ion-label>Notifications</ion-label>
+    <ion-item button detail routerLink="/ratings">
+      <ion-icon slot="start" name="star-outline"></ion-icon>
+      <ion-label>Ratings you received</ion-label>
     </ion-item>
-    <ion-item routerLink="/designer/dashboard">
-      <ion-label>Designer dashboard</ion-label>
+    <ion-item button detail routerLink="/profile/settings">
+      <ion-icon slot="start" name="settings-outline"></ion-icon>
+      <ion-label>Account settings</ion-label>
     </ion-item>
   </ion-list>
 
-  <div class="logout">
-    <button mat-stroked-button color="warn" (click)="logout()">
+  <div class="ion-padding">
+    <ion-button expand="block" fill="outline" color="danger" (click)="logout()">
+      <ion-icon slot="start" name="log-out-outline"></ion-icon>
       Sign out
-    </button>
+    </ion-button>
+    <p class="note version">Steeze {{ version }}</p>
   </div>
 </ion-content>

@@ -1,67 +1,107 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="orderId ? '/orders/' + orderId : '/tabs/orders'"></ion-back-button>
+    </ion-buttons>
     <ion-title>Payment</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content class="ion-padding">
-  <ion-card *ngIf="state === 'starting'">
-    <ion-card-content class="status">
-      <ion-spinner name="crescent"></ion-spinner>
-      <p>Setting up your secure checkout…</p>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="state === 'awaiting'">
-    <ion-card-header>
-      <ion-card-title>Continue to Paystack</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p>
-        You are being taken to Paystack to complete payment. You will return
-        here automatically once it is done.
-      </p>
-      <ion-button expand="block" (click)="openCheckout()">
-        Open checkout
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="state === 'verifying'">
-    <ion-card-content class="status">
-      <ion-spinner name="crescent"></ion-spinner>
-      <p>Confirming your payment…</p>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="state === 'success'">
-    <ion-card-header>
-      <ion-card-title>Payment received</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p>
-        Your funds are held securely until you confirm you are happy with the
-        delivered order.
-      </p>
-      <p class="reference">Reference: {{ reference }}</p>
-      <ion-button expand="block" (click)="goToOrders()">
-        View my orders
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="state === 'failed'">
-    <ion-card-header>
-      <ion-card-title>Payment not completed</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p>{{ errorMessage }}</p>
-      <ion-button expand="block" fill="outline" (click)="start()">
-        Try again
-      </ion-button>
-      <ion-button expand="block" fill="clear" (click)="goToOrders()">
-        Back to orders
-      </ion-button>
-    </ion-card-content>
-  </ion-card>
+  @switch (state) {
+    @case ('starting') {
+      <ion-card>
+        <ion-card-content class="status">
+          <ion-spinner name="crescent"></ion-spinner>
+          <p>Setting up your secure checkout...</p>
+        </ion-card-content>
+      </ion-card>
+    }
+    @case ('awaiting') {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Finish paying on Paystack</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <p>
+            Paystack has opened in a secure window. Once you pay, you come back
+            here and we confirm it with Paystack.
+          </p>
+          <ion-button class="primary" expand="block" (click)="openCheckout()">
+            Open checkout again
+          </ion-button>
+          <ion-button expand="block" fill="outline" (click)="verify()">
+            I have paid, check now
+          </ion-button>
+        </ion-card-content>
+      </ion-card>
+    }
+    @case ('verifying') {
+      <ion-card>
+        <ion-card-content class="status">
+          <ion-spinner name="crescent"></ion-spinner>
+          <p>Confirming your payment...</p>
+        </ion-card-content>
+      </ion-card>
+    }
+    @case ('success') {
+      <ion-card>
+        <ion-card-header>
+          <ion-icon class="result-icon success" name="checkmark-circle" aria-hidden="true"></ion-icon>
+          <ion-card-title>Payment received</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <p>
+            {{ amount ? (amount | money) + ' is' : 'Your payment is' }} held in
+            escrow. The designer is paid only after you confirm the delivery.
+          </p>
+          @if (orderNumber) {
+            <p class="note">Order {{ orderNumber }} · Reference {{ reference }}</p>
+          }
+          <div class="page-actions">
+            @if (orderId) {
+              <ion-button class="primary" expand="block" (click)="viewOrder()">View order</ion-button>
+            }
+            <ion-button expand="block" fill="outline" (click)="goToOrders()">My orders</ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    }
+    @case ('pending') {
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>Still processing</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <p>{{ errorMessage }}</p>
+          <div class="page-actions">
+            <ion-button class="primary" expand="block" (click)="verify()">Check again</ion-button>
+            <ion-button expand="block" fill="outline" (click)="viewOrder()">View order</ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    }
+    @case ('failed') {
+      <ion-card>
+        <ion-card-header>
+          <ion-icon class="result-icon failed" name="alert-circle-outline" aria-hidden="true"></ion-icon>
+          <ion-card-title>Payment not completed</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <p>{{ errorMessage }}</p>
+          <div class="page-actions">
+            @if (orderId) {
+              <ion-button class="primary" expand="block" (click)="start()">Try again</ion-button>
+            } @else if (reference) {
+              <ion-button class="primary" expand="block" (click)="verify()">Check again</ion-button>
+            }
+            @if (orderId) {
+              <ion-button expand="block" fill="outline" (click)="viewOrder()">View order</ion-button>
+            }
+            <ion-button expand="block" fill="clear" (click)="goToOrders()">My orders</ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    }
+  }
 </ion-content>

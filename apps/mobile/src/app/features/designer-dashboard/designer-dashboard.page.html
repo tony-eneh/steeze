@@ -1,89 +1,107 @@
 <ion-header>
-  <ion-toolbar>
-    <ion-title>Designer dashboard</ion-title>
+  <ion-toolbar color="primary">
+    <ion-title>{{ shop?.businessName || 'Dashboard' }}</ion-title>
+    <ion-buttons slot="end">
+      <ion-button routerLink="/notifications" aria-label="Notifications">
+        <ion-icon slot="icon-only" name="notifications-outline"></ion-icon>
+        @if (unreadCount() > 0) {
+          <ion-badge class="bell-badge" color="secondary">{{ unreadCount() > 99 ? '99+' : unreadCount() }}</ion-badge>
+        }
+      </ion-button>
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your dashboard...</ion-card-content>
-  </ion-card>
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="earnings">
-    <ion-card-header>
-      <ion-card-title>Earnings</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-list>
-        <ion-item>
-          <ion-label>Available balance</ion-label>
-          <ion-note slot="end">
-            {{ earnings.availableBalance | number: '1.0-0' }}
-          </ion-note>
-        </ion-item>
-        <ion-item>
-          <ion-label>Held in escrow</ion-label>
-          <ion-note slot="end">
-            {{ earnings.pendingEarnings | number: '1.0-0' }}
-          </ion-note>
-        </ion-item>
-        <ion-item>
-          <ion-label>Commission paid</ion-label>
-          <ion-note slot="end">
-            {{ earnings.totalCommission | number: '1.0-0' }}
-          </ion-note>
-        </ion-item>
-        <ion-item *ngIf="earnings.totalReturnFees">
-          <ion-label>Return courier fees</ion-label>
-          <ion-note slot="end">
-            {{ earnings.totalReturnFees | number: '1.0-0' }}
-          </ion-note>
-        </ion-item>
-        <ion-item>
-          <ion-label>Completed orders</ion-label>
-          <ion-note slot="end">{{ earnings.totalCompletedOrders }}</ion-note>
-        </ion-item>
-        <ion-item>
-          <ion-label>Average rating</ion-label>
-          <ion-note slot="end">
-            {{ earnings.averageRating | number: '1.1-1' }}
-          </ion-note>
-        </ion-item>
-      </ion-list>
-    </ion-card-content>
-  </ion-card>
-
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Needs your attention</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <p *ngIf="!actionableOrders.length">
-        Nothing waiting on you right now.
+  @if (shop && !shop.isVerified) {
+    <div class="banner">
+      <p>
+        <strong>Waiting for verification.</strong> Customers see your designs once
+        Steeze has checked your shop.
       </p>
-      <ion-list *ngIf="actionableOrders.length">
-        <ion-item
-          *ngFor="let order of actionableOrders"
-          [routerLink]="['/designer/orders', order.id]"
-          detail
-        >
-          <ion-label>
-            <h3>{{ order.orderNumber }}</h3>
-            <p>{{ order.design?.title }} · {{ order.status }}</p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
-    </ion-card-content>
-  </ion-card>
+      @if (shop.verificationNotes) {
+        <p>Note from Steeze: {{ shop.verificationNotes }}</p>
+      }
+      <ion-button size="small" routerLink="/designer/shop">Review shop details</ion-button>
+    </div>
+  }
 
-  <ion-button expand="block" routerLink="/designer/orders">
-    All orders
-  </ion-button>
-  <ion-button expand="block" fill="outline" routerLink="/designer/designs">
-    Manage designs
-  </ion-button>
+  @if (isLoading && !earnings) {
+    <app-list-skeleton [rows]="3"></app-list-skeleton>
+  } @else if (errorMessage && !earnings) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  }
+
+  @if (earnings) {
+    <div class="stats">
+      <a class="stat" routerLink="/tabs/incoming" [queryParams]="{ status: 'PAID' }">
+        <strong>{{ earnings.awaitingResponse }}</strong>
+        <span>Need your answer</span>
+      </a>
+      <a class="stat" routerLink="/tabs/incoming" [queryParams]="{ status: 'IN_PROGRESS' }">
+        <strong>{{ earnings.inProgressOrders }}</strong>
+        <span>In progress</span>
+      </a>
+      <div class="stat">
+        <strong>{{ earnings.totalCompletedOrders }}</strong>
+        <span>Completed</span>
+      </div>
+      <div class="stat">
+        <strong>{{ earnings.averageRating ? (earnings.averageRating | number: '1.1-1') : '-' }}</strong>
+        <span>Rating</span>
+      </div>
+    </div>
+
+    <ion-card button routerLink="/wallet">
+      <ion-card-header>
+        <ion-card-subtitle>Available to withdraw</ion-card-subtitle>
+        <ion-card-title class="balance">{{ earnings.availableBalance | money }}</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <p class="muted">
+          {{ earnings.pendingEarnings | money }} still in escrow on open orders.
+        </p>
+      </ion-card-content>
+    </ion-card>
+  }
+
+  <h2 class="section-title">Needs your answer</h2>
+  @if (newOrders.length) {
+    <ion-list inset>
+      @for (order of newOrders; track order.id) {
+        <ion-item button detail [routerLink]="['/designer/orders', order.id]">
+          <ion-label>
+            <h3>{{ order.design?.title }}</h3>
+            <p>{{ order.customer?.firstName }} {{ order.customer?.lastName }} · {{ order.orderNumber }}</p>
+          </ion-label>
+          <ion-note slot="end">{{ order.totalPrice | money: order.currency }}</ion-note>
+        </ion-item>
+      }
+    </ion-list>
+  } @else if (!isLoading) {
+    <p class="muted ion-padding-horizontal">Nothing waiting on you right now.</p>
+  }
+
+  <ion-list inset>
+    <ion-item button detail routerLink="/designer/designs">
+      <ion-icon slot="start" name="shirt-outline"></ion-icon>
+      <ion-label>My designs</ion-label>
+    </ion-item>
+    <ion-item button detail routerLink="/tabs/incoming">
+      <ion-icon slot="start" name="receipt-outline"></ion-icon>
+      <ion-label>All orders</ion-label>
+    </ion-item>
+    <ion-item button detail routerLink="/wallet">
+      <ion-icon slot="start" name="wallet-outline"></ion-icon>
+      <ion-label>Wallet and payouts</ion-label>
+    </ion-item>
+    <ion-item button detail routerLink="/designer/shop">
+      <ion-icon slot="start" name="storefront-outline"></ion-icon>
+      <ion-label>Shop profile</ion-label>
+    </ion-item>
+  </ion-list>
 </ion-content>

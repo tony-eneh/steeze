@@ -1,37 +1,148 @@
 <app-page-header
   eyebrow="Contact"
   title="Contact Steeze"
-  lede="Pick the route that matches what you need and you will reach the right people faster."
+  lede="Send us a message or email us directly. A person reads every message and replies by email."
   image="portrait-smile"
   imageAlt="Smiling woman with pink hair and gold earrings"
   imagePosition="50% 30%"
 />
 
 <section class="section">
-  <div class="container-site">
-    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      @for (route of routes; track route.email) {
-        <article class="card flex flex-col">
-          <span class="icon-tile"><app-icon [name]="route.icon" /></span>
-          <h2 class="mt-5 !font-sans !text-base !font-semibold !tracking-normal">{{ route.title }}</h2>
-          <p class="mt-2 flex-1 text-ink-600">{{ route.text }}</p>
-          <a
-            [href]="'mailto:' + route.email"
-            class="mt-5 inline-flex items-center gap-2 self-start rounded-lg bg-indigo-50 px-3 py-2 text-sm font-semibold no-underline hover:bg-indigo-100"
-          >
-            <app-icon name="mail" [size]="16" />
-            {{ route.email }}
-          </a>
-        </article>
+  <div class="container-site grid items-start gap-10 lg:grid-cols-[1.35fr_1fr]">
+    <div class="card !p-6 sm:!p-8" aria-live="polite">
+      @if (sent(); as sender) {
+        <span class="icon-tile h-12 w-12"><app-icon name="circle-check" [size]="24" /></span>
+        <h2 class="mt-5 !text-2xl">Thanks, {{ sender.name }}. Your message is on its way.</h2>
+        <p class="mt-3 text-ink-700">
+          We reply by email to <strong>{{ sender.email }}</strong>, usually within one business day.
+        </p>
+        <button type="button" class="btn-ghost mt-6" (click)="writeAnother()">Send another message</button>
+      } @else {
+        <h2 class="!text-2xl">Send us a message</h2>
+        <p class="mt-2 text-ink-600">All fields are required.</p>
+
+        <form class="mt-6 space-y-5" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="contact-name">Your name</label>
+              <input
+                id="contact-name"
+                class="field-input"
+                formControlName="name"
+                autocomplete="name"
+                maxlength="100"
+                [attr.aria-invalid]="invalid('name')"
+                [attr.aria-describedby]="invalid('name') ? 'contact-name-error' : null"
+                required
+              />
+              @if (invalid('name')) {
+                <p id="contact-name-error" class="field-error">Tell us your name.</p>
+              }
+            </div>
+
+            <div>
+              <label class="field-label" for="contact-email">Email address</label>
+              <input
+                id="contact-email"
+                class="field-input"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+                inputmode="email"
+                maxlength="200"
+                [attr.aria-invalid]="invalid('email')"
+                [attr.aria-describedby]="invalid('email') ? 'contact-email-error' : null"
+                required
+              />
+              @if (invalid('email')) {
+                <p id="contact-email-error" class="field-error">Enter the email address we should reply to.</p>
+              }
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="contact-topic">Topic</label>
+            <select id="contact-topic" class="field-input" formControlName="topic" required>
+              @for (topic of topics; track topic) {
+                <option [value]="topic">{{ topic }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="field-label" for="contact-message">Message</label>
+            <textarea
+              id="contact-message"
+              class="field-input min-h-40"
+              rows="6"
+              formControlName="message"
+              [attr.maxlength]="maxMessage"
+              [attr.aria-invalid]="invalid('message')"
+              [attr.aria-describedby]="invalid('message') ? 'contact-message-error' : 'contact-message-hint'"
+              required
+            ></textarea>
+            @if (invalid('message')) {
+              <p id="contact-message-error" class="field-error">Write your message.</p>
+            } @else {
+              <p id="contact-message-hint" class="field-hint">If it is about an order, include the order number.</p>
+            }
+          </div>
+
+          <!-- Honeypot for bots; people never see or reach it. -->
+          <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+            <label for="contact-website">Website</label>
+            <input id="contact-website" formControlName="website" tabindex="-1" autocomplete="off" />
+          </div>
+
+          @if (error()) {
+            <p class="alert-error" role="alert">{{ error() }}</p>
+          }
+
+          <button type="submit" class="btn-primary" [disabled]="sending()">
+            <app-icon name="send" [size]="18" />
+            {{ sending() ? 'Sending…' : 'Send message' }}
+          </button>
+        </form>
       }
     </div>
 
+    <aside class="space-y-6">
+      <div class="rounded-card bg-indigo-900 p-6 text-white shadow-card">
+        <p class="eyebrow eyebrow-light !mb-3 !flex">Prefer email?</p>
+        <a
+          [href]="'mailto:' + supportEmail"
+          class="inline-flex items-center gap-2 break-all text-lg font-semibold text-white underline decoration-marigold-500 decoration-2 underline-offset-4"
+        >
+          <app-icon name="mail" [size]="20" />
+          {{ supportEmail }}
+        </a>
+        <p class="mt-3 text-sm text-indigo-200">We answer support email within one business day.</p>
+      </div>
+
+      <div>
+        <h2 class="!font-sans !text-base !font-semibold !tracking-normal">To reach the right person faster</h2>
+        <ul class="mt-4 space-y-4">
+          @for (guide of guides; track guide.title) {
+            <li class="flex gap-3">
+              <span class="icon-tile h-9 w-9"><app-icon [name]="guide.icon" [size]="18" /></span>
+              <span>
+                <span class="block text-sm font-semibold text-indigo-900">{{ guide.title }}</span>
+                <span class="block text-sm text-ink-600">{{ guide.text }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+        <p class="mt-5 text-sm text-ink-600">
+          Want to delete your account? <a routerLink="/delete-account">Here is how</a>.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="container-site">
     <div class="mt-10 flex items-start gap-3 rounded-card border border-marigold-300 bg-marigold-50 p-5 text-sm text-ink-700">
       <span class="mt-0.5 text-marigold-800"><app-icon name="clock" [size]="18" /></span>
-      <p>
-        We answer support email within one business day. Return requests are time-sensitive, so raise those in the app rather than
-        by email.
-      </p>
+      <p>Return requests are time-sensitive, so raise those in the app rather than by email or this form.</p>
     </div>
   </div>
 </section>

@@ -4,15 +4,21 @@ import { Meta, Title } from '@angular/platform-browser';
 import { environment } from '../../environments/environment';
 
 export interface PageSeo {
+  /** The page's own title. "| Steeze" is added unless the brand is already in it. */
   title: string;
   description: string;
   /** Route path without a leading slash, used to build the canonical URL. */
   path: string;
   image?: string;
+  /** Keep the page out of search results (pages reached from emails and payments). */
+  noindex?: boolean;
+  /** schema.org objects for this page, written into one ld+json script. */
+  jsonLd?: object | object[];
 }
 
 const SITE_NAME = 'Steeze';
 const DEFAULT_IMAGE = '/assets/og-cover.png';
+const JSON_LD_ID = 'page-jsonld';
 
 @Injectable({ providedIn: 'root' })
 export class SeoService {
@@ -25,8 +31,9 @@ export class SeoService {
   apply(seo: PageSeo): void {
     const url = this.absolute(seo.path);
     const image = this.absolute(seo.image ?? DEFAULT_IMAGE);
-    const fullTitle =
-      seo.path === '' ? seo.title : `${seo.title} | ${SITE_NAME}`;
+    const fullTitle = seo.title.includes(SITE_NAME)
+      ? seo.title
+      : `${seo.title} | ${SITE_NAME}`;
 
     this.title.setTitle(fullTitle);
 
@@ -51,7 +58,38 @@ export class SeoService {
     });
     this.meta.updateTag({ name: 'twitter:image', content: image });
 
+    if (seo.noindex) {
+      this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    } else {
+      this.meta.removeTag("name='robots'");
+    }
+
     this.setCanonical(url);
+    this.setJsonLd(seo.jsonLd);
+  }
+
+  /** Absolute URL on this site for a path such as 'faq' or '/assets/x.png'. */
+  url(path: string): string {
+    return this.absolute(path);
+  }
+
+  /**
+   * Page-specific structured data. Written while prerendering, so crawlers
+   * see it in the HTML, and replaced (or removed) on client navigation.
+   */
+  private setJsonLd(data: PageSeo['jsonLd']): void {
+    const head = this.document.head;
+    head.querySelector(`script#${JSON_LD_ID}`)?.remove();
+    if (!data) {
+      return;
+    }
+
+    const script = this.document.createElement('script');
+    script.setAttribute('type', 'application/ld+json');
+    script.setAttribute('id', JSON_LD_ID);
+    // Escape '<' so text in the data can never close the script element.
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+    head.appendChild(script);
   }
 
   private setCanonical(url: string): void {

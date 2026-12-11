@@ -819,8 +819,9 @@ The seed file (`apps/api/prisma/seed.ts`) should create:
 5. Order is created in `PENDING_PAYMENT` status.
 6. Customer proceeds to payment.
 
-**Auto-confirmation CRON job:**
-- A scheduled task (NestJS `@Cron`) runs every hour.
+**Auto-confirmation job:**
+- As built: Vercel Cron calls `GET /tasks/auto-confirm` once a day (serverless
+  hosts keep no timers), and admins can run it with `POST /tasks/auto-confirm`.
 - Finds orders with status `DELIVERED` where `autoConfirmDeadline < now()`.
 - Transitions them to `AUTO_CONFIRMED` and releases funds.
 
@@ -1156,6 +1157,10 @@ designerEarnings   = totalPrice - platformCommission
 
 ### 9.4 Auto-Confirmation CRON
 
+As built, this runs once a day through Vercel Cron (`apps/api/vercel.json`)
+and on demand from the admin app, not as an in-process `@Cron`; see
+`apps/api/src/modules/orders/order-tasks.service.ts`. The original sketch:
+
 ```typescript
 // Runs every hour
 @Cron(CronExpression.EVERY_HOUR)
@@ -1228,9 +1233,13 @@ async autoConfirmDeliveredOrders() {
 
 ### 10.4 Email (Nodemailer)
 
-**Env vars:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
-
-**Templates (Handlebars):** Welcome, email verification, password reset, order confirmation, order status update, payment received, funds released, return request update.
+**As built:** Nodemailer through Resend's SMTP relay (`RESEND_API_KEY`), from
+`no-reply@mail.joypinness.com` with replies to `support@joypinness.com`.
+`SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS` override it for another
+provider. Templates are plain functions in
+`apps/api/src/modules/mail/mail.templates.ts`: email verification, password
+reset, a generic notification (used for order, payment, return and rating
+updates), the Open Tailor link code and contact form messages.
 
 ### 10.5 Push Notifications (Firebase)
 
@@ -1246,6 +1255,9 @@ async autoConfirmDeliveredOrders() {
 
 - **Access token:** Payload `{ sub: userId, email, role }`. Expires: 15 min.
 - **Refresh token:** Random string, stored hashed in Redis/DB. Expires: 7 days.
+  As built: a JWT carrying the user's `tokenVersion`; bumping the version
+  (password change or reset, sign out everywhere, deactivation, deletion)
+  revokes every refresh token the user holds.
 - **Guards:**
   - `JwtAuthGuard` — validates access token on protected routes.
   - `RolesGuard` — checks `@Roles(UserRole.ADMIN)` decorator against `req.user.role`.

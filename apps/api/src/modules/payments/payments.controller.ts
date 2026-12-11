@@ -21,6 +21,7 @@ import { PaymentsService } from './payments.service';
 import { InitializePaymentDto } from './dto/initialize-payment.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../../common/types/authenticated-user';
 
 @ApiTags('payments')
 @Controller('payments')
@@ -49,7 +50,7 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Paystack webhook endpoint' })
   @ApiResponse({ status: 200, description: 'Webhook processed' })
   async handleWebhook(
-    @Headers('x-paystack-signature') signature: string,
+    @Headers('x-paystack-signature') signature: string | undefined,
     @Req() req: RawBodyRequest<Request>,
   ) {
     // Verify against the exact bytes Paystack signed. Re-serialising the parsed
@@ -64,7 +65,10 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Verify a payment by reference' })
   @ApiResponse({ status: 200, description: 'Payment verification result' })
   @ApiResponse({ status: 404, description: 'Payment not found' })
-  async verifyPayment(@Param('reference') reference: string) {
-    return this.paymentsService.verifyPayment(reference);
+  async verifyPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reference') reference: string,
+  ) {
+    return this.paymentsService.verifyPayment(user, reference);
   }
 }

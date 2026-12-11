@@ -54,6 +54,24 @@ export class GoogleAuthService {
     return idToken;
   }
 
+  /**
+   * Forgets the Google account on this device, so the next "Continue with
+   * Google" offers the account picker again. Never throws: signing out of
+   * Steeze must not depend on it.
+   */
+  async signOut(): Promise<void> {
+    if (!this.isEnabled) {
+      return;
+    }
+
+    try {
+      await this.initialize();
+      await SocialLogin.logout({ provider: 'google' });
+    } catch {
+      // Not signed in with Google, or the plugin is unavailable.
+    }
+  }
+
   private initialize(): Promise<void> {
     this.initialized ??= SocialLogin.initialize({
       google: {

@@ -1,0 +1,122 @@
+<div class="page-header">
+  <div>
+    <h2>Payouts</h2>
+    <p class="muted">Designer withdrawal requests. Approving sends a Paystack transfer to the account on the request.</p>
+  </div>
+  <div class="filters">
+    <mat-form-field appearance="outline">
+      <mat-label>Status</mat-label>
+      <mat-select [formControl]="statusControl">
+        <mat-option value="">All statuses</mat-option>
+        @for (status of statuses; track status) {
+          <mat-option [value]="status">{{ status | enumLabel }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+</div>
+
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+}
+
+<div class="table-card">
+  @if (isLoading) {
+    <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="withdrawals" class="data-table">
+        <ng-container matColumnDef="requested">
+          <th mat-header-cell *matHeaderCellDef>Requested</th>
+          <td mat-cell *matCellDef="let w">
+            <div class="nowrap">{{ w.createdAt | date: 'd MMM y, HH:mm' }}</div>
+            <app-copy-id [value]="w.reference" label="Transfer reference"></app-copy-id>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="designer">
+          <th mat-header-cell *matHeaderCellDef>Designer</th>
+          <td mat-cell *matCellDef="let w">
+            <a class="cell-main" [routerLink]="['/designers', w.designer.id]">{{ w.designer.businessName }}</a>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef>Amount</th>
+          <td mat-cell *matCellDef="let w" class="nowrap cell-main">{{ w.amount | naira }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="bank">
+          <th mat-header-cell *matHeaderCellDef>Pay to</th>
+          <td mat-cell *matCellDef="let w">
+            {{ w.accountName }}
+            <div class="cell-sub nowrap">{{ w.bankName }} · {{ w.accountNumber }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let w">
+            <app-status-chip [status]="w.status" kind="withdrawal"></app-status-chip>
+            @if (w.paidAt) {
+              <div class="cell-sub nowrap">Paid {{ w.paidAt | date: 'd MMM y' }}</div>
+            } @else if (w.processedAt) {
+              <div class="cell-sub nowrap">Handled {{ w.processedAt | date: 'd MMM y' }}</div>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="notes">
+          <th mat-header-cell *matHeaderCellDef>Notes</th>
+          <td mat-cell *matCellDef="let w">
+            @if (w.failureReason) {
+              <div class="failure clip" [title]="w.failureReason">{{ w.failureReason }}</div>
+            }
+            <div class="clip" [title]="w.adminNotes || ''">{{ w.adminNotes || '' }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let w">
+            <div class="row-actions">
+              @for (definition of actionsFor(w); track definition.action) {
+                @if (definition.flat) {
+                  <button mat-flat-button type="button" [color]="definition.color" [disabled]="busyId === w.id" (click)="run(w, definition)">
+                    {{ definition.label }}
+                  </button>
+                } @else {
+                  <button mat-stroked-button type="button" [color]="definition.color" [disabled]="busyId === w.id" (click)="run(w, definition)">
+                    {{ definition.label }}
+                  </button>
+                }
+              } @empty {
+                <span class="muted small">Nothing to do</span>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    </div>
+
+    @if (!withdrawals.length && !error) {
+      <p class="empty-state">No withdrawals match this filter.</p>
+    }
+  }
+
+  <mat-paginator
+    [length]="meta.total"
+    [pageIndex]="meta.page - 1"
+    [pageSize]="meta.limit"
+    [pageSizeOptions]="pageSizes"
+    (page)="onPage($event)"
+    showFirstLastButtons
+    aria-label="Withdrawal pages"
+  ></mat-paginator>
+</div>

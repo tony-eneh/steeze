@@ -5,6 +5,7 @@ export const MEDIA_FOLDERS = [
   'designs',
   'fabrics',
   'avatars',
+  'banners',
   'returns',
 ] as const;
 

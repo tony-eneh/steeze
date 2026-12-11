@@ -18,6 +18,8 @@ import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
+import { UpdateAvatarDto } from './dto/update-avatar.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/types/authenticated-user';
@@ -59,6 +61,44 @@ export class UsersController {
       data: userData,
       message: 'Profile updated successfully',
     };
+  }
+
+  @Patch('me/avatar')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Set the profile photo to an image uploaded with POST /media/upload (folder avatars), or null to remove it',
+  })
+  @ApiResponse({ status: 200, description: 'Avatar updated' })
+  async updateAvatar(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateAvatarDto,
+  ) {
+    return {
+      success: true,
+      data: await this.usersService.updateAvatar(user.id, dto.avatarUrl),
+      message: 'Profile photo updated',
+    };
+  }
+
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Delete the account. Personal details are erased; order records stay without them.',
+  })
+  @ApiResponse({ status: 200, description: 'Account deleted' })
+  @ApiResponse({
+    status: 400,
+    description: 'Wrong password, orders in progress, or a balance to withdraw',
+  })
+  async deleteMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: DeleteAccountDto,
+  ) {
+    return this.usersService.deleteAccount(user.id, dto);
   }
 
   @Get(':id/public')

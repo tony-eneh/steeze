@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
+import { SettingsService } from '../../core/settings.service';
+import { OPERATOR_NAME, SUPPORT_EMAIL } from '../../core/site';
 
 @Component({
   standalone: true,
@@ -9,6 +11,10 @@ import { SeoService } from '../../core/seo.service';
   templateUrl: './terms.page.html'
 })
 export class TermsPage {
+  readonly settings = inject(SettingsService);
+  readonly operator = OPERATOR_NAME;
+  readonly supportEmail = SUPPORT_EMAIL;
+
   constructor(seo: SeoService) {
     seo.apply({
       title: 'Terms of service',

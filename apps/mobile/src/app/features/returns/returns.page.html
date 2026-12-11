@@ -1,86 +1,92 @@
 <ion-header>
   <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/profile"></ion-back-button>
+    </ion-buttons>
     <ion-title>Returns</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card>
-    <ion-card-header>
-      <ion-card-title>Request a return</ion-card-title>
-      <ion-card-subtitle>
-        Available for 2 days after an order is delivered.
-      </ion-card-subtitle>
-    </ion-card-header>
-    <ion-card-content>
-      <p *ngIf="!eligibleOrders.length">
-        You have no delivered orders inside the return window.
-      </p>
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-      <ng-container *ngIf="eligibleOrders.length">
-        <ion-item>
-          <ion-label position="stacked">Order</ion-label>
+  @if (!isDesigner && eligibleOrders.length) {
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Request a return</ion-card-title>
+        <ion-card-subtitle>
+          Open from delivery until you confirm the order, up to {{ returnWindowDays }}
+          {{ returnWindowDays === 1 ? 'day' : 'days' }}.
+        </ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-item class="form-item">
           <ion-select
             [(ngModel)]="selectedOrderId"
+            label="Order"
+            labelPlacement="stacked"
             placeholder="Choose an order"
+            interface="action-sheet"
           >
-            <ion-select-option
-              *ngFor="let order of eligibleOrders"
-              [value]="order.id"
-            >
-              {{ order.orderNumber }} · {{ order.design.title }}
-            </ion-select-option>
+            @for (order of eligibleOrders; track order.id) {
+              <ion-select-option [value]="order.id">
+                {{ order.orderNumber }} · {{ order.design?.title }}
+              </ion-select-option>
+            }
           </ion-select>
         </ion-item>
-        <ion-item>
-          <ion-label position="stacked">Reason</ion-label>
+        <ion-item class="form-item">
           <ion-textarea
             [(ngModel)]="reason"
-            placeholder="What is wrong with the order?"
-            maxlength="500"
+            label="What is wrong?"
+            labelPlacement="stacked"
+            placeholder="Describe the problem with the order"
+            [autoGrow]="true"
+            [maxlength]="500"
           ></ion-textarea>
         </ion-item>
         <ion-button
           class="primary"
           expand="block"
-          [disabled]="!selectedOrderId || isSubmitting"
+          [disabled]="!selectedOrderId || !reason.trim() || isSubmitting"
           (click)="submit()"
         >
           {{ isSubmitting ? 'Submitting...' : 'Submit return' }}
         </ion-button>
-      </ng-container>
-    </ion-card-content>
-  </ion-card>
+      </ion-card-content>
+    </ion-card>
+  }
 
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading your returns...</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="!isLoading && returns.length">
-    <ion-card-header>
-      <ion-card-title>Return status</ion-card-title>
-    </ion-card-header>
-    <ion-card-content>
-      <ion-list>
-        <ion-item *ngFor="let item of returns">
+  @if (isLoading && !returns.length) {
+    <app-list-skeleton [rows]="3"></app-list-skeleton>
+  } @else if (errorMessage && !returns.length) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else if (!returns.length) {
+    <app-empty-state
+      icon="return-down-back-outline"
+      title="No returns"
+      [message]="isDesigner ? 'Returns on your orders show up here.' : 'If a delivered order is not right, you can return it before you confirm it.'"
+    ></app-empty-state>
+  } @else {
+    <h2 class="section-title">Your returns</h2>
+    <ion-list inset>
+      @for (item of returns; track item.id) {
+        <ion-item [button]="!!item.order" [detail]="!!item.order" (click)="openOrder(item.orderId)">
           <ion-label class="ion-text-wrap">
-            <h3>{{ item.order?.orderNumber || 'Return' }}</h3>
+            <h3>{{ item.order?.design?.title || 'Order' }} · {{ item.order?.orderNumber }}</h3>
             <p>{{ item.reason }}</p>
-            <p>Status: {{ item.status }}</p>
+            @if (item.adminNotes) {
+              <p>Steeze: {{ item.adminNotes }}</p>
+            }
+            <p class="return-meta">
+              <app-status-pill [status]="item.status" kind="return"></app-status-pill>
+              <span>{{ item.createdAt | date: 'd MMM y' }}</span>
+            </p>
           </ion-label>
-          <ion-note slot="end">{{ item.createdAt | date }}</ion-note>
         </ion-item>
-      </ion-list>
-    </ion-card-content>
-  </ion-card>
-
-  <app-empty-state
-    *ngIf="!isLoading && !returns.length && !errorMessage"
-    title="No returns"
-    message="Returns you request will be tracked here."
-  ></app-empty-state>
+      }
+    </ion-list>
+  }
 </ion-content>

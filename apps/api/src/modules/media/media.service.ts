@@ -96,6 +96,17 @@ export class MediaService implements OnModuleInit {
     }
   }
 
+  /**
+   * Delete an image we uploaded, given its delivery URL. URLs that are not
+   * Cloudinary uploads in our own folder are left alone.
+   */
+  async deleteByUrl(url: string): Promise<void> {
+    const publicId = publicIdFromUrl(url);
+    if (publicId) {
+      await this.deleteImage(publicId);
+    }
+  }
+
   private assertUploadable(file: Express.Multer.File | undefined): void {
     if (!file) {
       throw new BadRequestException('No file was uploaded');
@@ -150,4 +161,26 @@ export class MediaService implements OnModuleInit {
       stream.end(buffer);
     });
   }
+}
+
+/**
+ * https://res.cloudinary.com/<cloud>/image/upload/[transformations/]v123/steeze/designs/abc.jpg
+ * becomes steeze/designs/abc. Null for anything else.
+ */
+export function publicIdFromUrl(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  if (parsed.hostname !== 'res.cloudinary.com') {
+    return null;
+  }
+
+  const match = /\/upload\/(?:.*?\/)?(?:v\d+\/)?(steeze\/.+)\.[a-z0-9]+$/i.exec(
+    parsed.pathname,
+  );
+  return match ? decodeURIComponent(match[1]) : null;
 }

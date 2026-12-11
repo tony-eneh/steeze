@@ -1,33 +1,58 @@
 <div class="page-header">
   <div>
     <h2>Settings</h2>
-    <p class="muted">Tune fees and platform rules.</p>
+    <p class="muted">Fees and rules for the whole marketplace. Customers and designers see these numbers in the app.</p>
   </div>
 </div>
 
-<div class="loading" *ngIf="isLoading">
-  <mat-spinner diameter="28"></mat-spinner>
-</div>
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+}
 
-<mat-card class="panel" *ngIf="!isLoading">
-  <form [formGroup]="form">
-    <div class="fields">
-      <mat-form-field appearance="outline">
-        <mat-label>Commission Percentage</mat-label>
-        <input matInput formControlName="commission_percentage" type="number" />
-      </mat-form-field>
+@if (isLoading) {
+  <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+} @else if (!error) {
+  <form class="panel settings-form" [formGroup]="form" (ngSubmit)="save()">
+    @for (field of fields; track field.key) {
+      <div class="setting">
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-label>{{ field.label }}</mat-label>
+          @if (field.prefix) {
+            <span matTextPrefix>{{ field.prefix }}&nbsp;</span>
+          }
+          <input
+            matInput
+            type="number"
+            inputmode="decimal"
+            [formControlName]="field.key"
+            [min]="field.min"
+            [max]="field.max ?? null"
+            [step]="field.wholeNumber ? 1 : 'any'"
+          />
+          @if (field.suffix) {
+            <span matTextSuffix>&nbsp;{{ field.suffix }}</span>
+          }
+          <mat-hint>{{ field.hint }}</mat-hint>
+          <mat-error>{{ errorFor(field) }}</mat-error>
+        </mat-form-field>
+        @if (settings.get(field.key); as setting) {
+          @if (setting.isDefault || !setting.updatedAt) {
+            <p class="muted small changed">Default: never saved on this database.</p>
+          } @else {
+            <p class="muted small changed">Last changed {{ setting.updatedAt | date: 'd MMM y, HH:mm' }}</p>
+          }
+        }
+      </div>
+    }
 
-      <mat-form-field appearance="outline">
-        <mat-label>Return Courier Fee</mat-label>
-        <input matInput formControlName="return_courier_fee" type="number" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Auto-confirm Days</mat-label>
-        <input matInput formControlName="auto_confirm_days" type="number" />
-      </mat-form-field>
+    <div class="row-actions">
+      <button mat-flat-button color="primary" type="submit" [disabled]="isSaving || form.pristine">
+        {{ isSaving ? 'Saving...' : 'Save changes' }}
+      </button>
+      <button mat-button type="button" [disabled]="isSaving || form.pristine" (click)="load()">Discard</button>
     </div>
-
-    <button mat-raised-button color="primary" (click)="save()">Save settings</button>
   </form>
-</mat-card>
+}

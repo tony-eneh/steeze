@@ -1,66 +1,76 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Designer</ion-title>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/explore"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ designer?.businessName || 'Designer' }}</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading designer...</ion-card-content>
-  </ion-card>
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
+  @if (isLoading && !designer) {
+    <app-list-skeleton [rows]="3"></app-list-skeleton>
+  } @else if (errorMessage && !designer) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  }
 
-  <ng-container *ngIf="designer">
-    <div class="banner"></div>
-    <h2>{{ designer.businessName }}</h2>
-    <p class="subtitle">
-      {{ designer.shopCity }}<span *ngIf="designer.shopState">,
-      {{ designer.shopState }}</span>
-    </p>
-
-    <ion-chip color="secondary">
-      {{ designer.averageRating | number: '1.1-1' }} rating
-    </ion-chip>
-    <ion-chip>{{ designer.totalCompletedOrders }} orders</ion-chip>
-    <ion-chip *ngIf="designer.isVerified" color="success">Verified</ion-chip>
-
-    <ion-card *ngIf="designer.bio">
-      <ion-card-header>
-        <ion-card-title>About</ion-card-title>
-      </ion-card-header>
-      <ion-card-content>{{ designer.bio }}</ion-card-content>
-    </ion-card>
-
-    <ion-card>
-      <ion-card-header>
-        <ion-card-title>Published designs</ion-card-title>
-      </ion-card-header>
-      <ion-card-content>
-        <p *ngIf="!designs.length">
-          This designer has not published anything yet.
+  @if (designer; as designer) {
+    <div class="banner-image" [style.background-image]="designer.bannerUrl ? 'url(' + designer.bannerUrl + ')' : null"></div>
+    <div class="profile ion-padding">
+      <span class="avatar-initial large">
+        @if (designer.user?.avatarUrl) {
+          <img [src]="designer.user?.avatarUrl" alt="" />
+        } @else {
+          {{ designer.businessName.charAt(0) }}
+        }
+      </span>
+      <h1>{{ designer.businessName }}</h1>
+      @if (designer.shopCity || designer.shopState) {
+        <p class="muted">
+          <ion-icon name="location-outline" aria-hidden="true"></ion-icon>
+          {{ designer.shopCity }}{{ designer.shopCity && designer.shopState ? ', ' : '' }}{{ designer.shopState }}
         </p>
-        <ion-list *ngIf="designs.length">
-          <ion-item
-            *ngFor="let design of designs"
-            [routerLink]="['/designs', design.id]"
-            detail
-          >
-            <ion-thumbnail slot="start" *ngIf="primaryImage(design)">
-              <img [src]="primaryImage(design)" [alt]="design.title" />
-            </ion-thumbnail>
-            <ion-label>
-              <h3>{{ design.title }}</h3>
-              <p>
-                {{ design.currency }}
-                {{ design.basePrice | number: '1.0-0' }}
-              </p>
-            </ion-label>
-          </ion-item>
-        </ion-list>
-      </ion-card-content>
-    </ion-card>
-  </ng-container>
+      }
+      <div class="facts">
+        @if (designer.averageRating > 0) {
+          <span>
+            <app-star-rating [value]="designer.averageRating" [readonly]="true" [size]="16"></app-star-rating>
+            {{ designer.averageRating | number: '1.1-1' }}
+          </span>
+        }
+        <span>{{ designer.totalCompletedOrders }} completed {{ designer.totalCompletedOrders === 1 ? 'order' : 'orders' }}</span>
+        @if (designer.isVerified) {
+          <span class="verified">
+            <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon> Verified by Steeze
+          </span>
+        }
+      </div>
+      @if (designer.bio) {
+        <p class="bio">{{ designer.bio }}</p>
+      }
+    </div>
+
+    <h2 class="section-title">Designs</h2>
+    @if (!designs.length && !isLoadingDesigns) {
+      <app-empty-state
+        icon="shirt-outline"
+        title="Nothing published yet"
+        message="This designer has not published any designs."
+      ></app-empty-state>
+    } @else {
+      <div class="design-grid">
+        @for (design of designs; track design.id) {
+          <app-design-card [design]="design" [showDesigner]="false"></app-design-card>
+        }
+      </div>
+    }
+
+    <ion-infinite-scroll [disabled]="!hasMore" (ionInfinite)="loadMore($event)">
+      <ion-infinite-scroll-content></ion-infinite-scroll-content>
+    </ion-infinite-scroll>
+  }
 </ion-content>

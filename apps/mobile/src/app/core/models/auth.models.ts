@@ -6,6 +6,8 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   role: UserRole;
+  /** Kept in step with GET /auth/me and avatar changes; absent at sign-in. */
+  avatarUrl?: string | null;
 }
 
 export interface AuthTokens {
@@ -15,6 +17,26 @@ export interface AuthTokens {
 
 export interface AuthSession extends AuthTokens {
   user: AuthUser;
+}
+
+/** GET /auth/me. */
+export interface AuthMe extends AuthUser {
+  phone?: string | null;
+  isActive: boolean;
+  isEmailVerified: boolean;
+  hasPassword: boolean;
+  hasGoogle: boolean;
+}
+
+export interface ChangePasswordPayload {
+  // Required when the account has a password; omitted to set a first one.
+  currentPassword?: string;
+  newPassword: string;
+}
+
+export interface DeleteAccountPayload {
+  password?: string;
+  confirm: 'DELETE';
 }
 
 export interface LoginPayload {
@@ -41,7 +63,7 @@ export interface RegisterPayload {
   password: string;
   firstName: string;
   lastName: string;
-  role: UserRole;
+  role: Exclude<UserRole, 'ADMIN'>;
   businessName?: string;
   shopAddress?: string;
   shopCity?: string;

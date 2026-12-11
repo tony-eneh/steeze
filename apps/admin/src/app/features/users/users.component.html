@@ -1,61 +1,123 @@
 <div class="page-header">
   <div>
     <h2>Users</h2>
-    <p class="muted">Review customers, designers, and admins.</p>
+    <p class="muted">Customers, designers and admins. Open someone for their details, addresses and orders.</p>
   </div>
+</div>
+
+<div class="filters">
+  <mat-form-field appearance="outline" class="search-field">
+    <mat-label>Search by name or email</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput [formControl]="searchControl" autocomplete="off" />
+    @if (searchControl.value) {
+      <button matSuffix mat-icon-button type="button" aria-label="Clear search" (click)="searchControl.setValue('')">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
   <mat-form-field appearance="outline">
     <mat-label>Role</mat-label>
     <mat-select [formControl]="roleControl">
       <mat-option value="">All roles</mat-option>
-      <mat-option value="CUSTOMER">Customers</mat-option>
-      <mat-option value="DESIGNER">Designers</mat-option>
-      <mat-option value="ADMIN">Admins</mat-option>
+      @for (role of roles; track role) {
+        <mat-option [value]="role">{{ role | enumLabel }}s</mat-option>
+      }
     </mat-select>
   </mat-form-field>
 </div>
 
-<div class="loading" *ngIf="isLoading">
-  <mat-spinner diameter="28"></mat-spinner>
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Try again</button>
+  </div>
+}
+
+<div class="table-card">
+  @if (isLoading) {
+    <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="users" class="data-table">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Name</th>
+          <td mat-cell *matCellDef="let user">
+            <a class="cell-main" [routerLink]="['/users', user.id]" (click)="$event.stopPropagation()">{{ user.firstName }} {{ user.lastName }}</a>
+            <div class="cell-sub">{{ user.email }}</div>
+            @if (user.designerProfile) {
+              <div class="cell-sub">{{ user.designerProfile.businessName }}</div>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef>ID</th>
+          <td mat-cell *matCellDef="let user"><app-copy-id [value]="user.id" label="User ID"></app-copy-id></td>
+        </ng-container>
+
+        <ng-container matColumnDef="role">
+          <th mat-header-cell *matHeaderCellDef>Role</th>
+          <td mat-cell *matCellDef="let user"><app-status-chip [status]="user.role" kind="generic"></app-status-chip></td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let user">
+            <app-status-chip [status]="statusOf(user)" kind="generic"></app-status-chip>
+            @if (!user.isEmailVerified) {
+              <div class="cell-sub nowrap">Email not verified</div>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="joined">
+          <th mat-header-cell *matHeaderCellDef>Joined</th>
+          <td mat-cell *matCellDef="let user" class="nowrap">{{ user.createdAt | date: 'd MMM y' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let user" (click)="$event.stopPropagation()">
+            @if (!user.deletedAt && user.id !== myId) {
+              <button
+                mat-stroked-button
+                type="button"
+                [color]="user.isActive ? 'warn' : 'primary'"
+                [disabled]="busyId === user.id"
+                (click)="toggle(user)"
+              >
+                {{ user.isActive ? 'Deactivate' : 'Reactivate' }}
+              </button>
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: displayedColumns"
+          class="clickable-row"
+          tabindex="0"
+          (click)="open(row)"
+          (keydown.enter)="open(row)"
+        ></tr>
+      </table>
+    </div>
+
+    @if (!users.length && !error) {
+      <p class="empty-state">No users match these filters.</p>
+    }
+  }
+
+  <mat-paginator
+    [length]="meta.total"
+    [pageIndex]="meta.page - 1"
+    [pageSize]="meta.limit"
+    [pageSizeOptions]="pageSizes"
+    (page)="onPage($event)"
+    showFirstLastButtons
+    aria-label="User pages"
+  ></mat-paginator>
 </div>
-
-<table mat-table [dataSource]="users" class="table" *ngIf="!isLoading">
-  <ng-container matColumnDef="name">
-    <th mat-header-cell *matHeaderCellDef>Name</th>
-    <td mat-cell *matCellDef="let user">
-      {{ user.firstName }} {{ user.lastName }}
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="email">
-    <th mat-header-cell *matHeaderCellDef>Email</th>
-    <td mat-cell *matCellDef="let user">{{ user.email }}</td>
-  </ng-container>
-
-  <ng-container matColumnDef="role">
-    <th mat-header-cell *matHeaderCellDef>Role</th>
-    <td mat-cell *matCellDef="let user">
-      <mat-chip color="primary" selected>{{ user.role }}</mat-chip>
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="status">
-    <th mat-header-cell *matHeaderCellDef>Status</th>
-    <td mat-cell *matCellDef="let user">
-      <mat-chip [color]="user.isActive ? 'primary' : 'warn'" selected>
-        {{ user.isActive ? 'Active' : 'Inactive' }}
-      </mat-chip>
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="actions">
-    <th mat-header-cell *matHeaderCellDef>Actions</th>
-    <td mat-cell *matCellDef="let user">
-      <button mat-stroked-button color="accent" (click)="toggleUser(user)">
-        {{ user.isActive ? 'Deactivate' : 'Activate' }}
-      </button>
-    </td>
-  </ng-container>
-
-  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-  <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-</table>

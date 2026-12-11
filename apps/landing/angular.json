@@ -22,7 +22,8 @@
               "src/favicon.ico",
               "src/assets",
               { "glob": "robots.txt", "input": "src", "output": "/" },
-              { "glob": "sitemap.xml", "input": "src", "output": "/" }
+              { "glob": "sitemap.xml", "input": "src", "output": "/" },
+              { "glob": "assetlinks.json", "input": "src/.well-known", "output": "/.well-known" }
             ],
             "styles": ["src/styles.scss"],
             "server": "src/main.server.ts",

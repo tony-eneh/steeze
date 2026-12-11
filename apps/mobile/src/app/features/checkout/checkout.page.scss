@@ -1,11 +1,7 @@
-.total {
-  font-weight: 600;
-  margin-top: 8px;
+.summary-title {
+  margin: 0 0 8px;
 }
 
-ion-button.primary {
-  margin-top: 12px;
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
+ion-card-content p {
+  margin-bottom: 8px;
 }

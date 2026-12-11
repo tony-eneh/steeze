@@ -4,8 +4,8 @@ export const configValidationSchema = Joi.object({
   // Database
   DATABASE_URL: Joi.string().required(),
 
-  // Redis
-  REDIS_URL: Joi.string().required(),
+  // Redis: nothing reads it yet, so it is optional
+  REDIS_URL: Joi.string().optional(),
 
   // JWT
   JWT_SECRET: Joi.string().required(),
@@ -27,8 +27,10 @@ export const configValidationSchema = Joi.object({
 
   // Platform
   PLATFORM_NAME: Joi.string().default('Steeze'),
-  PLATFORM_URL: Joi.string().default('https://steeze.com'),
-  ADMIN_URL: Joi.string().default('https://admin.steeze.com'),
+  // The public website. Emailed links (password reset, email verification,
+  // order updates) and the Paystack return page live here.
+  PLATFORM_URL: Joi.string().default('https://steeze.joypinness.com'),
+  ADMIN_URL: Joi.string().default('https://steeze-admin.joypinness.com'),
 
   // Open Tailor
   OPEN_TAILOR_API_URL: Joi.string().default('http://localhost:3000'),
@@ -36,8 +38,11 @@ export const configValidationSchema = Joi.object({
   // Paystack
   PAYSTACK_SECRET_KEY: Joi.string().optional(),
   PAYSTACK_PUBLIC_KEY: Joi.string().optional(),
+  // Unused: Paystack signs webhooks with the secret key. Kept so existing
+  // environments that set it still validate.
   PAYSTACK_WEBHOOK_SECRET: Joi.string().optional(),
-  // Where Paystack returns the customer after checkout
+  // Where Paystack returns the customer after checkout. Defaults to
+  // ${PLATFORM_URL}/payment/callback, which the landing site serves.
   PAYMENT_CALLBACK_URL: Joi.string().optional(),
 
   // Cloudinary
@@ -52,6 +57,8 @@ export const configValidationSchema = Joi.object({
   SMTP_PASS: Joi.string().optional(),
   EMAIL_FROM: Joi.string().default('Steeze <no-reply@mail.joypinness.com>'),
   EMAIL_REPLY_TO: Joi.string().default('support@joypinness.com'),
+  // Where contact form messages go; defaults to EMAIL_REPLY_TO
+  SUPPORT_EMAIL: Joi.string().optional(),
   // Sends through Resend's SMTP relay when SMTP_HOST is not set.
   RESEND_API_KEY: Joi.string().optional(),
 

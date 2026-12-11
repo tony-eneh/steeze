@@ -1,17 +1,25 @@
 <mat-toolbar class="header" color="primary">
-  <div class="brand">
+  @if (showMenuButton) {
+    <button mat-icon-button type="button" class="menu-button" (click)="menuClick.emit()" aria-label="Open navigation">
+      <mat-icon>menu</mat-icon>
+    </button>
+  }
+
+  <a class="brand" routerLink="/dashboard" aria-label="Steeze admin dashboard">
     <img class="brand-logo" src="assets/brand/steeze-logo-light.svg" alt="Steeze" width="126" height="32" />
-    <span class="brand-divider" aria-hidden="true"></span>
-    <span class="subtitle">Operations console</span>
-  </div>
+    <span class="brand-divider hide-mobile" aria-hidden="true"></span>
+    <span class="subtitle hide-mobile">Operations console</span>
+  </a>
 
   <span class="spacer"></span>
 
-  <div class="user" *ngIf="user$ | async as user">
-    <span class="name">{{ user.firstName }} {{ user.lastName }}</span>
-    <button mat-stroked-button color="accent" (click)="logout()">
-      <mat-icon>logout</mat-icon>
-      Sign out
-    </button>
-  </div>
+  @if (user$ | async; as user) {
+    <div class="user">
+      <span class="name hide-mobile" [title]="user.email">{{ user.firstName }} {{ user.lastName }}</span>
+      <button mat-stroked-button color="accent" type="button" (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        Sign out
+      </button>
+    </div>
+  }
 </mat-toolbar>

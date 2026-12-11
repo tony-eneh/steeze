@@ -1,78 +1,169 @@
 <ion-header>
   <ion-toolbar>
-    <ion-title>Design</ion-title>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/explore"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ design?.title || 'Design' }}</ion-title>
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading design...</ion-card-content>
-  </ion-card>
-
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ng-container *ngIf="design">
-    <div class="hero-image">
-      <img *ngIf="primaryImage" [src]="primaryImage" [alt]="design.title" />
+<ion-content>
+  @if (isLoading) {
+    <ion-skeleton-text [animated]="true" class="gallery-skeleton"></ion-skeleton-text>
+    <app-list-skeleton [rows]="3"></app-list-skeleton>
+  } @else if (errorMessage) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else if (design) {
+    <div class="gallery" (scroll)="onGalleryScroll($event)">
+      @for (image of design.images; track image.id) {
+        <img [src]="image.url" [alt]="image.altText || design.title" />
+      } @empty {
+        <div class="gallery-empty">
+          <ion-icon name="image-outline" aria-hidden="true"></ion-icon>
+        </div>
+      }
     </div>
-    <h2>{{ design.title }}</h2>
-    <p class="subtitle">{{ design.designerName }}</p>
+    @if (design.images.length > 1) {
+      <div class="dots" aria-hidden="true">
+        @for (image of design.images; track image.id; let index = $index) {
+          <span [class.active]="index === activeImage"></span>
+        }
+      </div>
+    }
 
-    <p>{{ design.description }}</p>
+    <div class="ion-padding">
+      <h1 class="title">{{ design.title }}</h1>
+      <p class="price">From {{ design.basePrice | money: design.currency }}</p>
 
-    <ion-list *ngIf="design.fabricOptions.length">
-      <ion-list-header>
-        <ion-label>Fabric</ion-label>
-      </ion-list-header>
-      <ion-radio-group [(ngModel)]="selectedFabricId">
-        <ion-item *ngFor="let option of design.fabricOptions">
-          <ion-label>{{ option.name }}</ion-label>
-          <ion-note slot="end">
-            +{{ option.priceAdjustment | number: '1.0-0' }}
-          </ion-note>
-          <ion-radio slot="start" [value]="option.id"></ion-radio>
-        </ion-item>
-      </ion-radio-group>
-    </ion-list>
+      @if (design.designer) {
+        <a class="designer-row" [routerLink]="['/designers', design.designer.slug]">
+          <span class="avatar-initial">
+            @if (design.designer.user?.avatarUrl) {
+              <img [src]="design.designer.user?.avatarUrl" alt="" />
+            } @else {
+              {{ design.designer.businessName.charAt(0) }}
+            }
+          </span>
+          <span class="designer-text">
+            <strong>{{ design.designer.businessName }}</strong>
+            <span class="muted">
+              @if ((design.designer.averageRating ?? 0) > 0) {
+                <app-star-rating [value]="design.designer.averageRating ?? 0" [readonly]="true" [size]="14"></app-star-rating>
+                {{ design.designer.averageRating | number: '1.1-1' }}
+              } @else {
+                New on Steeze
+              }
+              @if (design.designer.isVerified) {
+                · Verified
+              }
+            </span>
+          </span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
+      }
 
-    <ion-list *ngIf="design.sizePricings.length">
-      <ion-list-header>
-        <ion-label>Size</ion-label>
-      </ion-list-header>
-      <ion-radio-group [(ngModel)]="selectedSizeLabel">
-        <ion-item *ngFor="let pricing of design.sizePricings">
-          <ion-label>{{ pricing.sizeLabel }}</ion-label>
-          <ion-note slot="end">
-            +{{ pricing.priceAdjustment | number: '1.0-0' }}
-          </ion-note>
-          <ion-radio slot="start" [value]="pricing.sizeLabel"></ion-radio>
-        </ion-item>
-      </ion-radio-group>
-    </ion-list>
+      <div class="chips">
+        <ion-chip>{{ design.category }}</ion-chip>
+        @if (design.gender) {
+          <ion-chip>{{ genderLabel(design.gender) }}</ion-chip>
+        }
+        @if (design.estimatedDays) {
+          <ion-chip>
+            <ion-icon name="time-outline"></ion-icon>
+            <ion-label>About {{ design.estimatedDays }} days to make</ion-label>
+          </ion-chip>
+        }
+      </div>
 
-    <ion-list *ngIf="design.addOns.length">
-      <ion-list-header>
-        <ion-label>Add-ons</ion-label>
-      </ion-list-header>
-      <ion-item *ngFor="let addOn of design.addOns">
-        <ion-checkbox
-          slot="start"
-          [checked]="isAddOnSelected(addOn.id)"
-          (ionChange)="toggleAddOn(addOn.id)"
-        ></ion-checkbox>
-        <ion-label>{{ addOn.name }}</ion-label>
-        <ion-note slot="end">+{{ addOn.price | number: '1.0-0' }}</ion-note>
-      </ion-item>
-    </ion-list>
-
-    <div class="price">
-      {{ total | number: '1.0-0' }} {{ design.currency }}
+      <p class="description">{{ design.description }}</p>
     </div>
 
-    <ion-button class="cta" expand="block" (click)="startOrder()">
-      Start order
-    </ion-button>
-  </ng-container>
+    @if (design.sizePricings.length) {
+      <ion-list>
+        <ion-list-header>
+          <ion-label>Size <span class="required">(required)</span></ion-label>
+        </ion-list-header>
+        <ion-radio-group [(ngModel)]="selectedSizeLabel">
+          @for (pricing of design.sizePricings; track pricing.id) {
+            <ion-item>
+              <ion-radio [value]="pricing.sizeLabel" justify="start" labelPlacement="end">
+                {{ pricing.sizeLabel }}
+              </ion-radio>
+              @if (+pricing.priceAdjustment) {
+                <ion-note slot="end">+{{ pricing.priceAdjustment | money: design.currency }}</ion-note>
+              }
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    }
+
+    @if (design.fabricOptions.length) {
+      <ion-list>
+        <ion-list-header>
+          <ion-label>Fabric</ion-label>
+        </ion-list-header>
+        <ion-radio-group [(ngModel)]="selectedFabricId" [allowEmptySelection]="true">
+          @for (option of design.fabricOptions; track option.id) {
+            <ion-item>
+              <ion-radio [value]="option.id" justify="start" labelPlacement="end">
+                <span class="fabric">
+                  @if (option.colorHex) {
+                    <span class="swatch" [style.background]="option.colorHex"></span>
+                  }
+                  {{ option.name }}{{ option.color ? ', ' + option.color : '' }}
+                </span>
+              </ion-radio>
+              @if (+option.priceAdjustment) {
+                <ion-note slot="end">+{{ option.priceAdjustment | money: design.currency }}</ion-note>
+              }
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    }
+
+    @if (design.addOns.length) {
+      <ion-list>
+        <ion-list-header>
+          <ion-label>Add-ons</ion-label>
+        </ion-list-header>
+        @for (addOn of design.addOns; track addOn.id) {
+          <ion-item>
+            <ion-checkbox
+              [checked]="isAddOnSelected(addOn.id)"
+              (ionChange)="toggleAddOn(addOn.id)"
+              justify="start"
+              labelPlacement="end"
+            >
+              <span class="ion-text-wrap">
+                {{ addOn.name }}
+                @if (addOn.description) {
+                  <br /><small class="muted">{{ addOn.description }}</small>
+                }
+              </span>
+            </ion-checkbox>
+            <ion-note slot="end">+{{ addOn.price | money: design.currency }}</ion-note>
+          </ion-item>
+        }
+      </ion-list>
+    }
+
+    <div class="ion-padding order-bar">
+      <div class="total">
+        <span class="muted">Total before delivery</span>
+        <strong>{{ total | money: design.currency }}</strong>
+      </div>
+      @if (isDesigner) {
+        <p class="note">Designer accounts cannot place orders. Sign in as a customer to order.</p>
+      } @else {
+        @if (sizeMissing) {
+          <p class="note">Choose a size to continue.</p>
+        }
+        <ion-button class="primary" expand="block" [disabled]="sizeMissing" (click)="startOrder()">
+          Order this design
+        </ion-button>
+      }
+    </div>
+  }
 </ion-content>

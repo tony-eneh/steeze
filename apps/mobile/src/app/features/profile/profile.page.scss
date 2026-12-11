@@ -1,11 +1,36 @@
-ion-card {
-  margin: 16px;
+.identity {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 16px 8px;
+
+  h2 {
+    margin: 0 0 2px;
+  }
+
+  p {
+    margin: 0;
+  }
 }
 
-button[mat-flat-button] {
+.avatar-initial.large {
+  width: 64px;
+  height: 64px;
+  font-size: 1.5rem;
+}
+
+.role {
+  margin-top: 4px !important;
+  color: #a8432b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.version {
+  text-align: center;
   margin-top: 12px;
-}
-
-.logout {
-  padding: 20px;
 }

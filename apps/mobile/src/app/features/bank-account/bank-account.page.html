@@ -1,0 +1,74 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/wallet"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Payout account</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @if (isLoading) {
+    <app-list-skeleton [rows]="4"></app-list-skeleton>
+  } @else if (errorMessage) {
+    <app-error-state [message]="errorMessage" (retry)="load()"></app-error-state>
+  } @else {
+    @if (current) {
+      <div class="banner info">
+        <p>
+          Current account: <strong>{{ current.accountName }}</strong>,
+          {{ current.bankName }} {{ current.accountNumberMasked }}
+        </p>
+      </div>
+    }
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>{{ current ? 'Change account' : 'Add your bank account' }}</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <p class="note">
+          Your bank confirms the account name before it is saved. Withdrawals
+          already requested still go to the account they were made with.
+        </p>
+
+        <ion-item class="form-item">
+          <ion-input
+            [(ngModel)]="accountNumber"
+            label="Account number"
+            labelPlacement="stacked"
+            inputmode="numeric"
+            [maxlength]="10"
+            placeholder="10 digits"
+          ></ion-input>
+        </ion-item>
+        @if (accountNumber && !accountNumberValid) {
+          <p class="form-error">Enter the 10-digit NUBAN account number.</p>
+        }
+
+        <h3 class="bank-heading">
+          Bank
+          @if (selectedBank) {
+            <span class="muted">: {{ selectedBank.name }}</span>
+          }
+        </h3>
+        <ion-searchbar [(ngModel)]="bankSearch" placeholder="Search banks" [debounce]="150"></ion-searchbar>
+        <ion-radio-group [(ngModel)]="bankCode">
+          <ion-list class="bank-list" lines="full">
+            @for (bank of filteredBanks; track bank.code) {
+              <ion-item>
+                <ion-radio [value]="bank.code" justify="space-between">{{ bank.name }}</ion-radio>
+              </ion-item>
+            } @empty {
+              <ion-item lines="none"><ion-label class="muted">No bank matches that name.</ion-label></ion-item>
+            }
+          </ion-list>
+        </ion-radio-group>
+
+        <ion-button class="primary save" expand="block" [disabled]="!canSave || isSaving" (click)="save()">
+          {{ isSaving ? 'Checking with your bank...' : 'Save account' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
+</ion-content>

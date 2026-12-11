@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 concurrency:
@@ -10,8 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
   PNPM_VERSION: '9.15.9'
+  # prisma.config.ts reads DATABASE_URL even for `prisma generate`, so every
+  # job needs a value. The e2e job overrides it with the real service URL.
+  DATABASE_URL: postgresql://build:build@localhost:5432/build
 
 jobs:
   lint:
@@ -45,6 +48,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter api exec prisma generate
       - run: pnpm --filter api test
+
+  client-tests:
+    name: Unit tests ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [admin, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # GitHub's Ubuntu runners ship Chrome; Karma drives it headless.
+      - run: pnpm --filter ${{ matrix.app }} exec ng test --watch=false --browsers=ChromeHeadless
 
   e2e:
     name: API e2e tests
@@ -82,6 +105,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api exec prisma generate
       - run: pnpm --filter api exec prisma migrate deploy
       - run: pnpm --filter api exec jest --config ./test/jest-e2e.json --runInBand --forceExit
 
@@ -105,6 +129,4 @@ jobs:
       - name: Generate Prisma client
         if: matrix.app == 'api'
         run: pnpm --filter api exec prisma generate
-        env:
-          DATABASE_URL: postgresql://build:build@localhost:5432/build
       - run: pnpm --filter ${{ matrix.app }} build

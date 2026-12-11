@@ -1,62 +1,127 @@
 <div class="page-header">
   <div>
     <h2>Orders</h2>
-    <p class="muted">Track orders across the marketplace.</p>
+    <p class="muted">Every order on the marketplace. Open one to move it along or step in.</p>
   </div>
+</div>
+
+<div class="filters">
+  <mat-form-field appearance="outline" class="search-field">
+    <mat-label>Search by order number</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput [formControl]="searchControl" placeholder="e.g. STZ-20261203" autocomplete="off" />
+    @if (searchControl.value) {
+      <button matSuffix mat-icon-button type="button" aria-label="Clear search" (click)="searchControl.setValue('')">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
   <mat-form-field appearance="outline">
     <mat-label>Status</mat-label>
     <mat-select [formControl]="statusControl">
-      <mat-option value="">All</mat-option>
-      <mat-option value="PENDING_PAYMENT">Pending Payment</mat-option>
-      <mat-option value="PAID">Paid</mat-option>
-      <mat-option value="ACCEPTED">Accepted</mat-option>
-      <mat-option value="IN_PROGRESS">In Progress</mat-option>
-      <mat-option value="READY_FOR_PICKUP">Ready for Pickup</mat-option>
-      <mat-option value="DELIVERED">Delivered</mat-option>
-      <mat-option value="CONFIRMED">Confirmed</mat-option>
-      <mat-option value="RETURN_REQUESTED">Return Requested</mat-option>
-      <mat-option value="RETURNED">Returned</mat-option>
-      <mat-option value="CANCELLED">Cancelled</mat-option>
+      <mat-option value="">All statuses</mat-option>
+      @for (status of statuses; track status) {
+        <mat-option [value]="status">{{ status | enumLabel }}</mat-option>
+      }
     </mat-select>
   </mat-form-field>
 </div>
 
-<div class="loading" *ngIf="isLoading">
-  <mat-spinner diameter="28"></mat-spinner>
+@if (designerId || customerId) {
+  <div class="person-filter">
+    <a class="status-pill" data-tone="info" [routerLink]="personLink">{{ personFilterLabel }}</a>
+    <button mat-button type="button" (click)="clearPersonFilter()">
+      <mat-icon>close</mat-icon>
+      Show everyone's orders
+    </button>
+  </div>
+}
+
+@if (error) {
+  <div class="error-state" role="alert">
+    <span>{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="retry()">Try again</button>
+  </div>
+}
+
+<div class="table-card">
+  @if (isLoading) {
+    <div class="loading"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="orders" class="data-table">
+        <ng-container matColumnDef="orderNumber">
+          <th mat-header-cell *matHeaderCellDef>Order</th>
+          <td mat-cell *matCellDef="let order">
+            <a class="cell-main nowrap" [routerLink]="['/orders', order.id]" (click)="$event.stopPropagation()">{{ order.orderNumber }}</a>
+            <div class="cell-sub nowrap">{{ order.createdAt | date: 'd MMM y, HH:mm' }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="customer">
+          <th mat-header-cell *matHeaderCellDef>Customer</th>
+          <td mat-cell *matCellDef="let order">
+            {{ order.customer?.firstName }} {{ order.customer?.lastName }}
+            @if (order.customer?.phone) {
+              <div class="cell-sub">{{ order.customer.phone }}</div>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="designer">
+          <th mat-header-cell *matHeaderCellDef>Designer and design</th>
+          <td mat-cell *matCellDef="let order">
+            {{ order.designer?.businessName }}
+            <div class="cell-sub clip">{{ order.design?.title }}</div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let order"><app-status-chip [status]="order.status"></app-status-chip></td>
+        </ng-container>
+
+        <ng-container matColumnDef="payment">
+          <th mat-header-cell *matHeaderCellDef>Payment</th>
+          <td mat-cell *matCellDef="let order">
+            @if (order.payment) {
+              <app-status-chip [status]="order.payment.status" kind="payment"></app-status-chip>
+            } @else {
+              <span class="muted small">None yet</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="total">
+          <th mat-header-cell *matHeaderCellDef>Total</th>
+          <td mat-cell *matCellDef="let order" class="nowrap">{{ order.totalPrice | naira }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: displayedColumns"
+          class="clickable-row"
+          tabindex="0"
+          (click)="open(row)"
+          (keydown.enter)="open(row)"
+        ></tr>
+      </table>
+    </div>
+
+    @if (!orders.length && !error) {
+      <p class="empty-state">No orders match these filters.</p>
+    }
+  }
+
+  <mat-paginator
+    [length]="meta.total"
+    [pageIndex]="meta.page - 1"
+    [pageSize]="meta.limit"
+    [pageSizeOptions]="pageSizes"
+    (page)="onPage($event)"
+    showFirstLastButtons
+    aria-label="Orders pages"
+  ></mat-paginator>
 </div>
-
-<table mat-table [dataSource]="orders" class="table" *ngIf="!isLoading">
-  <ng-container matColumnDef="orderNumber">
-    <th mat-header-cell *matHeaderCellDef>Order</th>
-    <td mat-cell *matCellDef="let order">{{ order.orderNumber }}</td>
-  </ng-container>
-
-  <ng-container matColumnDef="customer">
-    <th mat-header-cell *matHeaderCellDef>Customer</th>
-    <td mat-cell *matCellDef="let order">
-      {{ order.customer.firstName }} {{ order.customer.lastName }}
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="designer">
-    <th mat-header-cell *matHeaderCellDef>Designer</th>
-    <td mat-cell *matCellDef="let order">{{ order.designer.businessName }}</td>
-  </ng-container>
-
-  <ng-container matColumnDef="status">
-    <th mat-header-cell *matHeaderCellDef>Status</th>
-    <td mat-cell *matCellDef="let order">
-      <mat-chip color="primary" selected>{{ order.status }}</mat-chip>
-    </td>
-  </ng-container>
-
-  <ng-container matColumnDef="total">
-    <th mat-header-cell *matHeaderCellDef>Total</th>
-    <td mat-cell *matCellDef="let order">
-      {{ order.totalPrice | currency : 'NGN' : 'symbol' : '1.0-0' }}
-    </td>
-  </ng-container>
-
-  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-  <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-</table>

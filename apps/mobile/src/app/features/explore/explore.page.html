@@ -2,75 +2,131 @@
   <ion-toolbar>
     <ion-title>Explore</ion-title>
   </ion-toolbar>
-</ion-header>
-
-<ion-content>
-  <div class="search-block ion-padding">
+  <ion-toolbar>
     <ion-searchbar
       [(ngModel)]="search"
       (ionInput)="onSearchChange()"
-      placeholder="Search designs or designers"
-    >
-    </ion-searchbar>
+      [debounce]="0"
+      [placeholder]="mode === 'designs' ? 'Search designs' : 'Search designers'"
+    ></ion-searchbar>
+  </ion-toolbar>
+  <ion-toolbar>
+    <ion-segment [(ngModel)]="mode" (ionChange)="onModeChange()">
+      <ion-segment-button value="designs">
+        <ion-label>Designs</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="designers">
+        <ion-label>Designers</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (mode === 'designs') {
     <div class="filters">
       <ion-select
         [(ngModel)]="category"
-        (ionChange)="onFilterChange()"
-        placeholder="Category"
+        (ionChange)="reload()"
+        label="Category"
+        labelPlacement="stacked"
+        interface="popover"
       >
-        <ion-select-option value="gown">Gown</ion-select-option>
-        <ion-select-option value="agbada">Agbada</ion-select-option>
-        <ion-select-option value="suit">Suit</ion-select-option>
+        <ion-select-option value="">All</ion-select-option>
+        @for (option of categories; track option) {
+          <ion-select-option [value]="option">{{ option }}</ion-select-option>
+        }
       </ion-select>
       <ion-select
         [(ngModel)]="gender"
-        (ionChange)="onFilterChange()"
-        placeholder="Gender"
+        (ionChange)="reload()"
+        label="For"
+        labelPlacement="stacked"
+        interface="popover"
       >
-        <ion-select-option value="male">Male</ion-select-option>
-        <ion-select-option value="female">Female</ion-select-option>
-        <ion-select-option value="unisex">Unisex</ion-select-option>
+        <ion-select-option value="">Everyone</ion-select-option>
+        @for (option of genders; track option.value) {
+          <ion-select-option [value]="option.value">{{ option.label }}</ion-select-option>
+        }
+      </ion-select>
+      <ion-select
+        [(ngModel)]="sortBy"
+        (ionChange)="reload()"
+        label="Sort"
+        labelPlacement="stacked"
+        interface="popover"
+      >
+        <ion-select-option value="newest">Newest</ion-select-option>
+        <ion-select-option value="rating">Top rated</ion-select-option>
+        <ion-select-option value="price">Price: low to high</ion-select-option>
+        <ion-select-option value="price_desc">Price: high to low</ion-select-option>
       </ion-select>
     </div>
-  </div>
 
-  <ion-card *ngIf="isLoading">
-    <ion-card-content>Loading designs...</ion-card-content>
-  </ion-card>
+    @if (isLoading && !designs.length) {
+      <app-list-skeleton [rows]="4" [thumbnail]="true"></app-list-skeleton>
+    } @else if (errorMessage && !designs.length) {
+      <app-error-state [message]="errorMessage" (retry)="reload()"></app-error-state>
+    } @else if (!designs.length) {
+      <app-empty-state
+        icon="search-outline"
+        title="No designs match"
+        message="Try a different search or clear your filters."
+      >
+        <ion-button fill="outline" (click)="clearFilters()">Clear filters</ion-button>
+      </app-empty-state>
+    } @else {
+      <div class="design-grid">
+        @for (design of designs; track design.id) {
+          <app-design-card [design]="design"></app-design-card>
+        }
+      </div>
+    }
+  } @else {
+    @if (isLoading && !designers.length) {
+      <app-list-skeleton [rows]="5" [thumbnail]="true"></app-list-skeleton>
+    } @else if (errorMessage && !designers.length) {
+      <app-error-state [message]="errorMessage" (retry)="reload()"></app-error-state>
+    } @else if (!designers.length) {
+      <app-empty-state
+        icon="storefront-outline"
+        title="No designers found"
+        message="Try another name, or search by what they make."
+      ></app-empty-state>
+    } @else {
+      <ion-list>
+        @for (designer of designers; track designer.id) {
+          <ion-item [routerLink]="['/designers', designer.slug]" detail>
+            <span class="avatar-initial" slot="start">
+              @if (designer.user?.avatarUrl) {
+                <img [src]="designer.user?.avatarUrl" alt="" />
+              } @else {
+                {{ designer.businessName.charAt(0) }}
+              }
+            </span>
+            <ion-label>
+              <h3>{{ designer.businessName }}</h3>
+              <p>
+                {{ designer.shopCity }}{{ designer.shopState ? ', ' + designer.shopState : '' }}
+              </p>
+              <p>
+                @if (designer.averageRating > 0) {
+                  {{ designer.averageRating | number: '1.1-1' }} ★ ·
+                }
+                {{ designer._count?.designs ?? 0 }} designs
+              </p>
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+    }
+  }
 
-  <ion-card *ngIf="errorMessage">
-    <ion-card-content>{{ errorMessage }}</ion-card-content>
-  </ion-card>
-
-  <ion-list *ngIf="!isLoading && designs.length">
-    <ion-item
-      *ngFor="let design of designs"
-      [routerLink]="['/designs', design.id]"
-      detail
-    >
-      <ion-thumbnail slot="start" *ngIf="design.imageUrl">
-        <img [src]="design.imageUrl" [alt]="design.title" />
-      </ion-thumbnail>
-      <ion-label>
-        <h3>{{ design.title }}</h3>
-        <p>{{ design.designerName }}</p>
-        <p>
-          {{ design.currency }}
-          {{ design.basePrice | number: '1.0-0' }}
-        </p>
-      </ion-label>
-    </ion-item>
-  </ion-list>
-
-  <app-empty-state
-    *ngIf="!isLoading && !designs.length && !errorMessage"
-    title="No designs match"
-    message="Try a different search or clear your filters."
-  ></app-empty-state>
-
-  <div class="ion-padding" *ngIf="!isLoading && !designs.length && !errorMessage">
-    <ion-button expand="block" fill="outline" (click)="clearFilters()">
-      Clear filters
-    </ion-button>
-  </div>
+  <ion-infinite-scroll [disabled]="!hasMore" (ionInfinite)="loadMore($event)">
+    <ion-infinite-scroll-content></ion-infinite-scroll-content>
+  </ion-infinite-scroll>
 </ion-content>

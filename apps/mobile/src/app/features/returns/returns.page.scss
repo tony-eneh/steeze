@@ -1,6 +1,14 @@
+.return-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+ion-textarea {
+  min-height: 80px;
+}
+
 ion-button.primary {
   margin-top: 12px;
-  --background: var(--ion-color-primary);
-  --color: #ffffff;
-  --border-radius: 12px;
 }

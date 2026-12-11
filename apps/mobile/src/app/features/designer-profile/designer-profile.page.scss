@@ -1,11 +1,49 @@
-.banner {
-  height: 160px;
-  border-radius: 16px;
-  background: linear-gradient(120deg, #22306b 0%, #2e3f87 100%);
-  margin-bottom: 16px;
+.banner-image {
+  height: 120px;
+  background: #22306b linear-gradient(135deg, #22306b 0%, #141b3d 100%);
+  background-size: cover;
+  background-position: center;
 }
 
-.subtitle {
+.profile {
+  margin-top: -44px;
+
+  h1 {
+    margin: 8px 0 4px;
+  }
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.avatar-initial.large {
+  width: 80px;
+  height: 80px;
+  font-size: 2rem;
+  border: 3px solid #fbf8f3;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   color: #52525f;
-  margin-top: -4px;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.verified {
+  color: #2f7d5b;
+}
+
+.bio {
+  white-space: pre-line;
+  line-height: 1.6;
 }
