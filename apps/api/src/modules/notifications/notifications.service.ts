@@ -314,13 +314,11 @@ export class NotificationsService {
     score: number,
     raterName: string,
   ) {
-    const stars = '⭐'.repeat(score);
-
     await this.create({
       userId,
       type: NotificationType.RATING_RECEIVED,
       title: 'New Rating Received',
-      body: `${raterName} rated you ${stars} (${score}/5) for order ${orderNumber}`,
+      body: `${raterName} rated you ${score}/5 for order ${orderNumber}`,
       data: {
         orderId,
         orderNumber,

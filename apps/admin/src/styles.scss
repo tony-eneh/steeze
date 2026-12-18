@@ -5,6 +5,9 @@
 @import './theme/steeze-material.css';
 
 :root {
+  /* Light palette only: stop browsers from auto-darkening it. */
+  color-scheme: only light;
+
   /* Brand tokens (subset of brand/tokens.css) */
   --stz-indigo-50: #f2f4fb;
   --stz-indigo-100: #e6e9f6;
