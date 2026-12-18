@@ -5,6 +5,11 @@
 /* Brand rules live in brand/BRAND.md; colours come from tailwind.config.js. */
 
 @layer base {
+  :root {
+    /* Light palette only: stop browsers from auto-darkening it. */
+    color-scheme: only light;
+  }
+
   html {
     scroll-behavior: smooth;
   }

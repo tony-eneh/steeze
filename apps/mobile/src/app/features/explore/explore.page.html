@@ -115,7 +115,11 @@
               </p>
               <p>
                 @if (designer.averageRating > 0) {
-                  {{ designer.averageRating | number: '1.1-1' }} ★ ·
+                  <span class="rating"
+                    ><ion-icon name="star" aria-hidden="true"></ion-icon
+                    >{{ designer.averageRating | number: '1.1-1' }}</span
+                  >
+                  ·
                 }
                 {{ designer._count?.designs ?? 0 }} designs
               </p>

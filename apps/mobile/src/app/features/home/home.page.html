@@ -82,7 +82,10 @@
           <strong>{{ designer.businessName }}</strong>
           <small>{{ designer.shopCity || 'Nigeria' }}</small>
           @if (designer.averageRating > 0) {
-            <small>{{ designer.averageRating | number: '1.1-1' }} ★</small>
+            <small class="rating"
+              ><ion-icon name="star" aria-hidden="true"></ion-icon
+              >{{ designer.averageRating | number: '1.1-1' }}</small
+            >
           }
         </a>
       }
