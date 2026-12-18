@@ -18,6 +18,9 @@
 
 
 :root {
+  /* Light palette only: stop browsers and WebViews from auto-darkening it. */
+  color-scheme: only light;
+
   /* Steeze brand (brand/BRAND.md) mapped onto Ionic's colour slots */
   --ion-font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -318,6 +321,20 @@ ion-thumbnail img,
 
   p:last-child {
     margin-bottom: 0;
+  }
+}
+
+/* Average rating beside a designer: marigold star icon sized to the text. */
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+
+  ion-icon {
+    color: #f2a93b;
+    font-size: 1em;
+    flex: none;
   }
 }
 
