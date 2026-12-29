@@ -5,6 +5,8 @@ import { filter } from 'rxjs';
 import { DownloadButtonComponent } from './download-button.component';
 import { IconComponent } from './icon.component';
 import { JoypinnessCreditComponent } from './joypinness-credit.component';
+import { CookieNoticeComponent } from './cookie-notice.component';
+import { AnalyticsService } from '../core/analytics';
 
 interface NavLink {
   path: string;
@@ -14,7 +16,15 @@ interface NavLink {
 @Component({
   selector: 'app-site-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, DownloadButtonComponent, IconComponent, JoypinnessCreditComponent],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    DownloadButtonComponent,
+    IconComponent,
+    JoypinnessCreditComponent,
+    CookieNoticeComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a
@@ -110,6 +120,8 @@ interface NavLink {
         </div>
       </div>
     </footer>
+
+    <app-cookie-notice />
   `
 })
 export class SiteShellComponent {
@@ -161,5 +173,7 @@ export class SiteShellComponent {
         takeUntilDestroyed()
       )
       .subscribe(() => this.menuOpen.set(false));
+
+    inject(AnalyticsService).start();
   }
 }

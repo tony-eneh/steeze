@@ -15,6 +15,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { RefundsService, RefundOutcome } from '../payments/refunds.service';
 import { releaseEscrow } from '../payments/escrow';
+import { captureServerEvent } from '../../common/analytics';
 import type { AuthenticatedUser } from '../../common/types/authenticated-user';
 
 /** Who is acting on an order. Admins may act for either party. */
@@ -538,6 +539,13 @@ export class OrdersService {
     });
 
     const updatedOrder = await this.findOne(order.id);
+
+    if (releasedAmount !== null) {
+      captureServerEvent(order.customerId, 'order_released', {
+        order_id: order.id,
+        trigger: actor.role === UserRole.ADMIN ? 'admin' : 'customer',
+      });
+    }
 
     try {
       await this.notificationsService.notifyOrderUpdate(

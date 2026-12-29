@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import {
   IonBackButton,
   IonButton,
@@ -30,6 +30,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 @Component({
   selector: 'app-design-detail',
@@ -65,6 +66,8 @@ import { StarRatingComponent } from '../../shared/components/star-rating/star-ra
   styleUrl: './design-detail.page.scss'
 })
 export class DesignDetailPage implements OnInit {
+  private readonly analytics = inject(AnalyticsService);
+
   design: DesignDetail | null = null;
   isLoading = true;
   errorMessage = '';
@@ -166,6 +169,12 @@ export class DesignDetailPage implements OnInit {
     if (!this.design || this.sizeMissing) {
       return;
     }
+
+    this.analytics.track('order_started', {
+      design_id: this.design.id,
+      designer_id: this.design.designer?.id,
+      add_ons: this.selectedAddOnIds.length
+    });
 
     void this.router.navigate(['/checkout'], {
       queryParams: {

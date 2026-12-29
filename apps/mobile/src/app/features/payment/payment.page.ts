@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import {
   IonBackButton,
   IonButton,
@@ -21,6 +21,7 @@ import { PaymentsService } from '../../core/services/payments.service';
 import { PaymentFlowService } from '../../core/services/payment-flow.service';
 import { readApiError } from '../../core/services/api-error';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 type PaymentState =
   | 'starting'
@@ -60,6 +61,8 @@ const STILL_PROCESSING = ['ongoing', 'pending', 'processing', 'queued'];
   styleUrl: './payment.page.scss'
 })
 export class PaymentPage implements OnInit, OnDestroy {
+  private readonly analytics = inject(AnalyticsService);
+
   state: PaymentState = 'starting';
   errorMessage = '';
   checkoutUrl = '';
@@ -67,6 +70,8 @@ export class PaymentPage implements OnInit, OnDestroy {
   orderId = '';
   orderNumber = '';
   amount = 0;
+
+  private trackedPaid = '';
 
   private readonly subscriptions = new Subscription();
   private verifyRequest?: Subscription;
@@ -170,6 +175,11 @@ export class PaymentPage implements OnInit, OnDestroy {
         this.amount = data.amount;
 
         if (data.status === 'success') {
+          // Once per payment: the tab closing and the return link can both verify it.
+          if (this.trackedPaid !== reference) {
+            this.trackedPaid = reference;
+            this.analytics.track('escrow_paid', { order_id: this.orderId });
+          }
           this.state = 'success';
           this.flow.clear(reference);
           return;

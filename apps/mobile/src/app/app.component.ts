@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -45,6 +45,7 @@ import {
   walletOutline
 } from 'ionicons/icons';
 import { DeepLinkService } from './core/services/deep-link.service';
+import { AnalyticsService } from './core/services/analytics.service';
 
 @Component({
   selector: 'app-root',
@@ -54,6 +55,8 @@ import { DeepLinkService } from './core/services/deep-link.service';
   styleUrl: './app.component.scss'
 })
 export class AppComponent implements OnInit {
+  private readonly analytics = inject(AnalyticsService);
+
   constructor(private readonly deepLinks: DeepLinkService) {
     // Standalone Ionic does not load icons by name; register the ones in use.
     addIcons({
@@ -104,5 +107,6 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     // Payment returns (steeze://payment) and order links (steeze://orders/ID).
     void this.deepLinks.start();
+    this.analytics.start();
   }
 }

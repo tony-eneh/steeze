@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import {
   IonBackButton,
   IonButton,
@@ -37,6 +37,7 @@ import { StatusPillComponent } from '../../shared/components/status-pill/status-
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 @Component({
   selector: 'app-returns',
@@ -73,6 +74,8 @@ import { ListSkeletonComponent } from '../../shared/components/list-skeleton/lis
   styleUrl: './returns.page.scss'
 })
 export class ReturnsPage {
+  private readonly analytics = inject(AnalyticsService);
+
   returns: ReturnRequest[] = [];
   /** Delivered orders are the ones still inside the return window. */
   eligibleOrders: OrderSummary[] = [];
@@ -149,9 +152,11 @@ export class ReturnsPage {
     }
 
     this.isSubmitting = true;
-    this.returnsService.request(this.selectedOrderId, reason).subscribe({
+    const orderId = this.selectedOrderId;
+    this.returnsService.request(orderId, reason).subscribe({
       next: () => {
         this.isSubmitting = false;
+        this.analytics.track('dispute_opened', { order_id: orderId, kind: 'return' });
         this.selectedOrderId = '';
         this.reason = '';
         void this.toast.show('Return requested. Steeze will arrange a courier.');
