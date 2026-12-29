@@ -21,6 +21,7 @@ import { ApiConfigService } from './api-config.service';
 import { AuthStorageService } from './auth-storage.service';
 import { PushNotificationsService } from './push-notifications.service';
 import { GoogleAuthService } from './google-auth.service';
+import { AnalyticsService, roleName } from './analytics.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -42,13 +43,15 @@ export class AuthService {
     private readonly storage: AuthStorageService,
     private readonly push: PushNotificationsService,
     private readonly router: Router,
-    private readonly injector: Injector
+    private readonly injector: Injector,
+    private readonly analytics: AnalyticsService
   ) {
     const session = this.storage.loadSession();
     this.sessionSignal.set(session);
 
     if (session) {
       void this.push.register();
+      this.analytics.identify(session.user.id, session.user.role);
     }
   }
 
@@ -76,9 +79,15 @@ export class AuthService {
         { context: skipAuthRefresh() }
       )
       .pipe(
-        tap(({ data: { isNewUser: _isNewUser, ...session } }) =>
-          this.setSession(session)
-        )
+        tap(({ data: { isNewUser, ...session } }) => {
+          this.setSession(session);
+          if (isNewUser) {
+            this.analytics.track('signed_up', {
+              role: roleName(session.user.role),
+              method: 'google'
+            });
+          }
+        })
       );
   }
 
@@ -89,7 +98,15 @@ export class AuthService {
         payload,
         { context: skipAuthRefresh() }
       )
-      .pipe(tap((response) => this.setSession(response.data)));
+      .pipe(
+        tap((response) => {
+          this.setSession(response.data);
+          this.analytics.track('signed_up', {
+            role: roleName(response.data.user.role),
+            method: 'email'
+          });
+        })
+      );
   }
 
   requestPasswordReset(email: string) {
@@ -276,7 +293,9 @@ export class AuthService {
 
     if (session) {
       void this.push.register();
+      this.analytics.identify(session.user.id, session.user.role);
     } else {
+      this.analytics.reset();
       this.meSignal.set(null);
       this.refreshInFlight = null;
     }

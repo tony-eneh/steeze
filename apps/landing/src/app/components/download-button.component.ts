@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Input, inject } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { APP_RELEASE } from '../core/app-release';
+import { AnalyticsService, placeOf } from '../core/analytics';
 import { IconComponent } from './icon.component';
 
 /**
@@ -19,6 +20,7 @@ import { IconComponent } from './icon.component';
       rel="noopener"
       [ngClass]="classes"
       [attr.aria-label]="'Download the Steeze app for Android (APK, version ' + version + ')'"
+      (click)="onClick()"
     >
       <app-icon name="download" [size]="compact ? 18 : 22" />
       @if (compact) {
@@ -38,6 +40,22 @@ export class DownloadButtonComponent {
 
   readonly apkUrl = APP_RELEASE.url;
   readonly version = APP_RELEASE.version;
+
+  private readonly analytics = inject(AnalyticsService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /**
+   * Designers sign up in the app, so on the designers page the download is
+   * also counted as a designer signup click.
+   */
+  onClick(): void {
+    const where = placeOf(this.host.nativeElement);
+    const path = location.pathname;
+    this.analytics.track('apk_download_clicked', { path, where, version: this.version });
+    if (path === '/for-designers') {
+      this.analytics.track('designer_signup_clicked', { path, where });
+    }
+  }
 
   get classes(): string {
     const base = this.tone === 'marigold' ? 'btn-accent' : 'btn-primary';
