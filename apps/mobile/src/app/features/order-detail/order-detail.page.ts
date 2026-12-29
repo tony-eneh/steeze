@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import {
   AlertController,
   IonBackButton,
@@ -33,6 +33,7 @@ import { StatusLabelPipe } from '../../shared/pipes/status-label.pipe';
 import { StatusPillComponent } from '../../shared/components/status-pill/status-pill.component';
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 const PAYMENT_LABELS: Record<string, string> = {
   PENDING: 'not paid yet',
@@ -74,6 +75,8 @@ const PAYMENT_LABELS: Record<string, string> = {
   styleUrl: './order-detail.page.scss'
 })
 export class OrderDetailPage implements OnInit {
+  private readonly analytics = inject(AnalyticsService);
+
   order: OrderDetail | null = null;
   isLoading = true;
   isSubmitting = false;
@@ -207,6 +210,7 @@ export class OrderDetailPage implements OnInit {
     this.ordersService.confirmOrder(order.id).subscribe({
       next: () => {
         this.isSubmitting = false;
+        this.analytics.track('order_released', { order_id: order.id, trigger: 'customer' });
         void this.toast.show('Delivery confirmed. Thank you!');
         this.load();
       },
@@ -273,6 +277,7 @@ export class OrderDetailPage implements OnInit {
     this.returnsService.request(order.id, reason).subscribe({
       next: () => {
         this.isSubmitting = false;
+        this.analytics.track('dispute_opened', { order_id: order.id, kind: 'return' });
         this.returnReason = '';
         void this.toast.show('Return requested. Steeze will arrange a courier.');
         this.load();

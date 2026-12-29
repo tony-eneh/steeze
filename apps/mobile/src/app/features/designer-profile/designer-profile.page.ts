@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import {
   InfiniteScrollCustomEvent,
   IonBackButton,
@@ -25,6 +25,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 const PAGE_SIZE = 20;
 
@@ -54,6 +55,8 @@ const PAGE_SIZE = 20;
   styleUrl: './designer-profile.page.scss'
 })
 export class DesignerProfilePage implements OnInit {
+  private readonly analytics = inject(AnalyticsService);
+
   designer: PublicDesigner | null = null;
   designs: DesignSummary[] = [];
   page = 1;
@@ -92,6 +95,10 @@ export class DesignerProfilePage implements OnInit {
       next: (response) => {
         this.designer = response.data;
         this.isLoading = false;
+        // Not on pull-to-refresh: one view per visit.
+        if (!done) {
+          this.analytics.track('designer_viewed', { designer_id: response.data.id });
+        }
         done?.();
       },
       error: (error) => {

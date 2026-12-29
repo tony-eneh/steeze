@@ -5,6 +5,9 @@ export const environment = {
   // (iOS) in the native projects. Without them, registering with FCM crashes the
   // app on Android, so leave this off until Firebase is configured.
   pushEnabled: false,
+  // PostHog (shared Joypinness project). The key is public: it ships in the
+  // APK. Analytics only starts inside the native app, never in a browser.
+  posthogKey: 'phc_zAQd78mAkJXmKw8WfGvJ4ASMbTjExXCB8iNwpeFJSJoV',
   // Google sign-in: the Web application OAuth client id from Google Cloud
   // (it also serves Android). Leave empty to hide the Google buttons. The API
   // must list the same id in GOOGLE_CLIENT_IDS.

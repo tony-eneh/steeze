@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import {
   IonBackButton,
   IonButton,
@@ -32,6 +32,7 @@ import { readApiError } from '../../core/services/api-error';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 @Component({
   selector: 'app-checkout',
@@ -63,6 +64,8 @@ import { ListSkeletonComponent } from '../../shared/components/list-skeleton/lis
   styleUrl: './checkout.page.scss'
 })
 export class CheckoutPage implements OnInit {
+  private readonly analytics = inject(AnalyticsService);
+
   design: DesignDetail | null = null;
   addresses: Address[] = [];
   selectedAddressId = '';
@@ -197,6 +200,10 @@ export class CheckoutPage implements OnInit {
       .subscribe({
         next: (response) => {
           this.isPlacing = false;
+          this.analytics.track('order_placed', {
+            order_id: response.data.id,
+            design_id: this.designId
+          });
           // Payment takes over from here; back from it should land on the
           // order, not on a checkout that would place a second one.
           void this.router.navigate(['/payment'], {
