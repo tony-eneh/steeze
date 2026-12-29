@@ -4,6 +4,7 @@ import { OrderStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { releaseEscrow } from '../payments/escrow';
+import { captureServerEvent } from '../../common/analytics';
 
 export interface AutoConfirmRunResult {
   found: number;
@@ -72,6 +73,13 @@ export class OrderTasksService {
             // between the query above and this transaction.
             result.skipped += 1;
             continue;
+          }
+
+          if (confirmed.releasedAmount !== null) {
+            captureServerEvent(confirmed.customerId, 'order_released', {
+              order_id: confirmed.orderId,
+              trigger: 'auto',
+            });
           }
 
           await this.notificationsService.notifyOrderUpdate(

@@ -20,6 +20,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RefundsService } from './refunds.service';
 import { PayoutsService } from './payouts.service';
 import type { AuthenticatedUser } from '../../common/types/authenticated-user';
+import { captureServerEvent } from '../../common/analytics';
 
 @Injectable()
 export class PaymentsService {
@@ -318,6 +319,10 @@ export class PaymentsService {
     this.logger.log(
       `Payment successful for order ${payment.order.orderNumber}`,
     );
+    captureServerEvent(payment.order.customerId, 'escrow_paid', {
+      order_id: payment.orderId,
+      designer_id: payment.order.designerId,
+    });
 
     try {
       const order = await this.prisma.order.findUnique({

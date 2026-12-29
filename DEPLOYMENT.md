@@ -132,6 +132,8 @@ Set the Render health check path to `/api/v1/health`.
 | `FIREBASE_PROJECT_ID` / `_CLIENT_EMAIL` / `_PRIVATE_KEY` | for push | Without these, push delivery is a no-op |
 | `GOOGLE_CLIENT_IDS` | for Google sign-in | Comma separated OAuth client ids accepted as ID token audience: the **Web** client of Google Cloud project `steeze-joypinness` (Android uses it too). Empty = `POST /auth/google` answers 503 |
 | `CRON_SECRET` | for the daily job | Bearer token Vercel Cron sends to `/tasks/auto-confirm` |
+| `POSTHOG_KEY` | for analytics | PostHog project key (the public `phc_` key of the shared Joypinness project). Sends `escrow_paid` and `order_released` server-side. Unset (and always under `NODE_ENV=test`), nothing is sent |
+| `POSTHOG_HOST` | no | Default `https://us.i.posthog.com` |
 | `RUN_DB_SEED` | no | Docker only: `true` runs `prisma/seed-admin.js` on boot |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | for the admin seed | `seed-admin.js` creates the admin from these (password 12+ characters). An existing admin keeps their password unless `ADMIN_RESET_PASSWORD=true` |
 
@@ -196,6 +198,16 @@ ENABLE_EXPERIMENTAL_COREPACK=1
 which makes Corepack honour `packageManager: "pnpm@9.15.9"` from the root
 `package.json`. Do not add per-app `package-lock.json` files: an npm lockfile
 inside the pnpm workspace reintroduces the same ambiguity.
+
+**Analytics (PostHog).** Landing and admin send to the shared Joypinness
+PostHog project through a same-origin `/ingest` proxy (`vercel.json` in each
+app). The public project key sits in each app's `environment.prod.ts`, and
+analytics only starts on the production host (`posthogHosts`), so previews and
+local builds send nothing. The mobile app sends straight to
+`https://us.i.posthog.com`, and only from the native app. The API sends
+`escrow_paid` and `order_released` when `POSTHOG_KEY` is set (see the
+environment table). Every event carries `site: steeze.joypinness.com` and a
+`surface` of `landing`, `admin`, `mobile` or `api`.
 
 `steeze-admin` is publicly reachable on its custom domain (Deployment
 Protection is off for it); the app itself requires an ADMIN login and its
