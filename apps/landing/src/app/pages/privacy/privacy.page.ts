@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
 import { OPERATOR_NAME, SUPPORT_EMAIL } from '../../core/site';
+import { AnalyticsService } from '../../core/analytics';
 
 @Component({
   standalone: true,
@@ -12,6 +13,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from '../../core/site';
 export class PrivacyPage {
   readonly operator = OPERATOR_NAME;
   readonly supportEmail = SUPPORT_EMAIL;
+  readonly analytics = inject(AnalyticsService);
 
   /** Keep in step with the services the API, app and site actually use. */
   readonly processors = [
@@ -23,7 +25,8 @@ export class PrivacyPage {
     { name: 'Resend', role: 'sends our emails, such as order updates and password resets.' },
     { name: 'Vercel', role: 'hosts this website and the Steeze API.' },
     { name: 'Neon', role: 'hosts the Steeze database.' },
-    { name: 'Cloudflare R2', role: 'hosts the Android app download.' }
+    { name: 'Cloudflare R2', role: 'hosts the Android app download.' },
+    { name: 'PostHog', role: 'product analytics: counts visits to this website and how the app is used (see section 9).' }
   ];
 
   constructor(seo: SeoService) {

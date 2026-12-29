@@ -6,7 +6,7 @@
       What Steeze collects, why we collect it, who we share it with, and what
       you can ask us to do about it.
     </p>
-    <p class="mt-4 text-sm text-ink-500">Last updated: 3 December 2026</p>
+    <p class="mt-4 text-sm text-ink-500">Last updated: 29 December 2026</p>
   </div>
 </section>
 
@@ -71,6 +71,14 @@
       <strong>Technical data:</strong> IP address and request details in server
       logs, used to keep the service secure and working.
     </p>
+    <p>
+      <strong>Usage data:</strong> which pages of this website are visited and
+      where visitors came from, and in the app, which screens are opened and
+      steps such as signing up, viewing a designer, placing an order, paying and
+      confirming delivery. In the app these are linked to your account ID, never
+      to your name or email address. We do not record what you type, your
+      measurements, amounts or messages. See section 9.
+    </p>
 
     <h2>3. Why we use it</h2>
     <p>
@@ -78,7 +86,8 @@
       refunds and pay designers, to arrange courier collection and delivery, to
       send you notifications and emails about your orders and account, to
       handle returns and disputes, to calculate ratings and earnings, to answer
-      your messages, and to prevent fraud and abuse. We do not sell your
+      your messages, to prevent fraud and abuse, and to understand how Steeze
+      is used so we can improve it. We do not sell your
       personal data, and we do not use it for advertising.
     </p>
 
@@ -156,14 +165,35 @@
       need it.
     </p>
 
-    <h2>9. Cookies and local storage</h2>
+    <h2 id="cookies">9. Cookies, analytics and local storage</h2>
     <p>
       The app uses local storage on your phone to keep you signed in and to
-      remember your device for notifications. This website does not set
-      cookies and does not use analytics or advertising trackers. It loads its
+      remember your device for notifications. It also sends usage data (see
+      section 2) to PostHog, our analytics provider, so we can see which steps
+      people complete and where they get stuck. Session recordings in the app
+      hide every piece of text on screen.
+    </p>
+    <p>
+      This website asks before setting an analytics cookie. If you accept,
+      PostHog sets a cookie that lets us count visits and see which pages help
+      people choose Steeze, and it may record anonymous sessions with every
+      form field masked. If you decline, no cookie is set and we keep anonymous
+      counts only. We do not use advertising trackers. The website loads its
       fonts from Google Fonts, so your browser connects to Google's servers when
       you open it.
     </p>
+    @if (analytics.enabled) {
+      <p>
+        You can change your answer at any time:
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center font-semibold text-indigo-700 underline underline-offset-2"
+          (click)="analytics.openCookieSettings()"
+        >
+          Cookie settings
+        </button>
+      </p>
+    }
 
     <h2>10. Children</h2>
     <p>
